@@ -197,7 +197,8 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   }
   const F = {
     me() { const u = me(); if (!u) return null; if (u.statut === 'actif') u.last_activity = now(); return { ...pub(u), non_lues: D.notifs.filter(n => n.user_id === u.id && !n.read).length }; },
-    maj_profil({ p }) { const u = act(); ['nom', 'prenom', 'ville', 'sexe', 'concours', 'photo_path'].forEach(k => { if (p[k] !== undefined && !(['nom', 'prenom'].includes(k) && !p[k].trim())) u[k] = p[k]; }); },
+    maj_profil({ p }) { const u = act(); ['nom', 'prenom', 'ville', 'sexe', 'concours', 'photo_path'].forEach(k => { if (p[k] !== undefined && !(['nom', 'prenom'].includes(k) && !p[k].trim())) u[k] = p[k]; });
+      if (p.email !== undefined && u.role !== 'admin') { const m = p.email.trim().toLowerCase(); if (m && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) fail('Adresse e-mail invalide'); u.email = m || null; } },
     changer_mon_numero({ nouveau }) { admin(); const n = String(nouveau).replace(/\D/g, '').replace(/^226(?=\d{8}$)/, ''); if (!/^\d{8}$/.test(n)) fail('Numéro à 8 chiffres requis'); if (D.users.some(u => u.phone === n && u.id !== ME)) fail('Ce numéro est déjà utilisé'); me().phone = n; },
     tableau_de_bord() {
       admin(); const n = f => D.users.filter(f).length, s = f => D.sujets.filter(f).length;
@@ -525,7 +526,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   const conditions = () => modal(`<h3>Conditions d’utilisation et confidentialité</h3>
     <p>Le compte est personnel. La diffusion des contenus sans l’accord du CRDC est interdite.</p>
     <p>Un apprenant sans activité pendant 7 jours est bloqué ; l’administrateur peut le débloquer.</p>
-    <p>Données collectées : nom, prénom, téléphone, ville, sexe (facultatif), concours préparé, photo, réponses et notes. Y ont accès : vous, l’administrateur et les accompagnants autorisés.</p>
+    <p>Données collectées : nom, prénom, téléphone, adresse e-mail (facultative), ville, sexe (facultatif), concours préparé, photo, réponses et notes. Y ont accès : vous, l’administrateur et les accompagnants autorisés.</p>
     <p>Hébergeurs : Supabase (données) et GitHub (site). Vous pouvez demander la correction ou la suppression de vos données.</p>
     <p class="muted">Texte provisoire à faire relire au regard du droit burkinabè avant diffusion.</p><button class="btn full" data-close>J’ai compris</button>`);
   function authScreen(mode = 'login') {
@@ -537,7 +538,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
         <label>Mot de passe</label><input type="password" name="password" required autocomplete="current-password">${seePwd}
         <button class="btn gold full">Se connecter</button></form>
         <button class="btn ghost full" id="go" style="margin-top:10px">Créer mon compte</button>
-        ${adminDevice ? '<p style="text-align:center"><a href="#" id="forgot" class="muted">Mot de passe oublié (administrateur)</a></p>' : ''}`
+        ${adminDevice ? '<p style="text-align:center"><a href="#" id="forgot" class="muted">Mot de passe oublié (administrateur)</a></p>' : '<p class="muted" style="text-align:center">Mot de passe oublié ? Demandez un nouveau mot de passe à l’administrateur.</p>'}`
         : `<form id="reg"><h2 style="margin-top:0">Inscription</h2>
         <label>Nom</label><input name="nom" required><label>Prénom</label><input name="prenom" required>
         <label>Téléphone (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 ]{8,11}">
@@ -579,7 +580,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   }
   async function start() {
     if (!(await API.hasSession())) return authScreen();
-    const m = await run(() => API.rpc('me')); if (m && m.role === 'admin') store.set('crdc_admin', 1);
+    const m = await run(() => API.rpc('me')); if (m) store.set('crdc_admin', m.role === 'admin' ? 1 : 0);
     go('accueil');
   }
 
@@ -805,7 +806,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       list = await API.rpc('comptes_liste', { q: $('#q').value, f_role: $('#r').value, f_statut: $('#s').value });
       $('#list').innerHTML = list.map(u => {
         const b = (a, l, c = 'ghost') => `<button class="btn sm ${c}" data-a="${a}" data-id="${u.id}">${l}</button>`;
-        return `<div class="card"><div class="row"><div class="avatar">${esc(u.prenom[0])}${esc(u.nom[0])}</div><div class="grow"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc(u.phone)} · ${esc(u.ville)} · ${esc(u.role)}</div></div><span class="tag ${u.statut === 'actif' ? 'ok' : u.statut === 'en_attente' ? 'warn' : 'bad'}">${ST[u.statut]}</span></div>
+        return `<div class="card"><div class="row"><div class="avatar">${esc(u.prenom[0])}${esc(u.nom[0])}</div><div class="grow"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc(u.phone)} · ${esc(u.ville)} · ${esc(u.role)}${u.email ? `<br>✉️ ${esc(u.email)}` : ''}</div></div><span class="tag ${u.statut === 'actif' ? 'ok' : u.statut === 'en_attente' ? 'warn' : 'bad'}">${ST[u.statut]}</span></div>
         ${u.role === 'admin' ? '' : `<div class="row" style="margin-top:10px">${u.statut === 'en_attente' ? b('accepter', 'Accepter', 'green') + b('refuser', 'Refuser', 'red') : (u.statut === 'actif' ? b('bloquer', 'Bloquer') + b('suspendre', 'Suspendre') : u.statut === 'bloque' ? b('debloquer', 'Débloquer', 'green') : b('reactiver', 'Réactiver', 'green')) + b('perms', 'Autorisations') + b('pw', 'Mot de passe')}${b('supprimer', 'Supprimer', 'red')}</div>`}</div>`;
       }).join('') || '<p class="muted">Aucun compte.</p>';
     };
@@ -836,7 +837,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     let photo = ''; if (me.photo_path) { try { photo = await API.url('photos', me.photo_path); } catch (e) {} }
     const f = (k, l) => `<label>${l}</label><input name="${k}" value="${esc(me[k])}">`;
     shell(`<h2>Mon profil</h2><div class="card" style="text-align:center">${photo ? `<img class="avatar big" style="margin:0 auto" src="${esc(photo)}" alt="Ma photo">` : `<div class="avatar big" style="margin:0 auto">${esc(me.prenom[0])}${esc(me.nom[0])}</div>`}<h3>${esc(me.prenom)} ${esc(me.nom)}</h3><p class="muted">${esc(me.phone)} · ${esc(me.role)}</p><label class="btn sm ghost" style="display:inline-block">📷 Changer la photo<input type="file" accept="image/*" hidden id="photo"></label></div>
-      <form class="card" id="info">${f('nom', 'Nom')}${f('prenom', 'Prénom')}${f('ville', 'Ville')}${f('concours', 'Concours préparé')}<button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>
+      <form class="card" id="info">${f('nom', 'Nom')}${f('prenom', 'Prénom')}${f('ville', 'Ville')}${f('concours', 'Concours préparé')}${me.role === 'admin' ? `<label>E-mail de connexion et de récupération</label><input type="email" value="${esc(me.email)}" readonly>` : `<label>Adresse e-mail (facultatif)</label><input type="email" name="email" value="${esc(me.email)}" placeholder="exemple@gmail.com" autocomplete="email" maxlength="120">`}<button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>
       ${me.role === 'admin' ? `<form class="card" id="tel"><h3>Changer mon numéro de connexion</h3><label>Nouveau numéro (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 +]{8,15}"><button class="btn full" style="margin-top:12px">Changer le numéro</button></form>` : ''}
       <form class="card" id="pw"><h3>Changer mon mot de passe</h3>${pwd('new', 'Nouveau mot de passe')}${pwd('confirm', 'Confirmation')}${seePwd}<button class="btn full">Changer</button></form>
       <div class="card row"><button class="btn ghost grow" id="theme">🌓 Mode sombre / clair</button><button class="btn ghost grow" id="cg">Conditions</button><button class="btn red full" id="out">Se déconnecter</button></div>`);
