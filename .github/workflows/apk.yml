@@ -57,6 +57,7 @@ jobs:
           sed -i "s/versionCode [0-9]*/versionCode $VERSION/; s/versionName \"[^\"]*\"/versionName \"1.$VERSION\"/" android/app/build.gradle
       - name: Créer l'icône à partir du logo
         run: |
+          command -v convert || { sudo apt-get update && sudo apt-get install -y imagemagick; }
           grep -o "embleme:'data:image/png;base64,[^']*" index.html | sed 's/.*base64,//' | base64 -d > logo.png
           RES=app/android/app/src/main/res
           rm -rf $RES/mipmap-anydpi-v26
