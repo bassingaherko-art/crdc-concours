@@ -203,11 +203,12 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       return { apprenants: n(u => u.role === 'apprenant' && u.statut !== 'en_attente'), actifs: n(u => u.role === 'apprenant' && u.statut === 'actif'), bloques: n(u => u.statut === 'bloque'), attentes: n(u => u.statut === 'en_attente'), accompagnants: n(u => u.role === 'accompagnant'), sujets: D.sujets.length, publies: s(x => x.statut === 'publie'), depublies: s(x => x.statut === 'depublie'), questions: D.sujets.reduce((a, x) => a + x.questions.length, 0), essais: D.essais.filter(a => a.submitted_at).length, non_lues: D.notifs.filter(x => x.user_id === ME && !x.read).length, journal: D.journal.slice(0, 15) };
     },
     comptes_liste({ q = '', f_role = '', f_statut = '' } = {}) {
-      need('resultats'); const r = me().role;
-      return D.users.filter(u => (r === 'admin' || u.role === 'apprenant') && (u.prenom + ' ' + u.nom + ' ' + u.phone).toLowerCase().includes(q.toLowerCase()) && (!f_role || u.role === f_role) && (!f_statut || u.statut === f_statut)).map(pub).sort((a, b) => (b.statut === 'en_attente') - (a.statut === 'en_attente'));
+      if (!can('resultats')) need('valider'); const r = me().role, tout = can('resultats');
+      return D.users.filter(u => (r === 'admin' || (u.role === 'apprenant' && (tout || u.statut === 'en_attente'))) && (u.prenom + ' ' + u.nom + ' ' + u.phone).toLowerCase().includes(q.toLowerCase()) && (!f_role || u.role === f_role) && (!f_statut || u.statut === f_statut)).map(pub).sort((a, b) => (b.statut === 'en_attente') - (a.statut === 'en_attente'));
     },
     compte_statut({ uid: id, action }) {
-      admin(); const u = usr(id); if (u.role === 'admin') fail('Action interdite sur un administrateur');
+      need('valider'); const u = usr(id); if (u.role === 'admin') fail('Action interdite sur un administrateur');
+      if (me().role !== 'admin' && (!['accepter', 'refuser'].includes(action) || u.statut !== 'en_attente')) fail('Vous pouvez seulement valider les demandes en attente');
       u.statut = { accepter: 'actif', refuser: 'refuse', bloquer: 'bloque', suspendre: 'suspendu', reactiver: 'actif', debloquer: 'actif', desactiver: 'desactive' }[action] || fail('Action inconnue');
       u.last_activity = now(); log('Compte : ' + action, u.prenom + ' ' + u.nom);
     },
@@ -267,7 +268,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       if (!/^\d{8}$/.test(phone)) fail('Numéro à 8 chiffres requis');
       if (D.users.some(u => u.phone === phone)) fail('Ce numéro est déjà inscrit');
       D.users.push({ ...d, id: uid(), phone, role: 'apprenant', statut: 'en_attente', permissions: [], created_at: now(), last_activity: now() });
-      notify(['a'], 'inscription', `Nouvelle demande : ${d.prenom} ${d.nom} (${phone})`); save();
+      notify(D.users.filter(u => u.role === 'admin' || (u.permissions || []).includes('valider')).map(u => u.id), 'inscription', `Nouvelle demande : ${d.prenom} ${d.nom} (${phone})`); save();
     },
     async admin(d) {
       admin();
@@ -511,7 +512,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
 
   // ---------- Ossature ----------
   function shell(body) {
-    const tabs = [['accueil', '🏠', 'Accueil'], ['sujets', '📚', 'Sujets'], ['resultats', '📊', 'Résultats'], ...(me.role === 'admin' ? [['gestion', '⚙️', 'Gestion']] : []), ['profil', '👤', 'Profil']];
+    const tabs = [['accueil', '🏠', 'Accueil'], ['sujets', '📚', 'Sujets'], ['resultats', '📊', 'Résultats'], ...(me.role === 'admin' ? [['gestion', '⚙️', 'Gestion']] : can('valider') ? [['gestion', '✅', 'Validations']] : []), ['profil', '👤', 'Profil']];
     root.innerHTML = `<header><img class="em" src="${IMG.embleme}" alt=""><div class="brand"><b>CRDC</b><small>Former • Réviser • Réussir</small></div>${API.demo ? '<span class="tag warn">Démo</span>' : ''}</header><main>${body}</main>
       <nav>${tabs.map(([k, i, l]) => `<a href="#" data-tab="${k}" class="${view === k ? 'on' : ''}"><i>${i}</i>${l}${k === 'accueil' && me.non_lues ? `<span class="pill">${me.non_lues}</span>` : ''}</a>`).join('')}</nav>`;
     $$('[data-tab]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.tab); });
@@ -735,7 +736,16 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   };
 
   // ---------- Gestion ----------
+  async function validations() {
+    const list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' });
+    shell(`<h2>Demandes d’inscription</h2><p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>${list.map(u => `<div class="card"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc(u.phone)} · ${esc(u.ville)} · ${esc(u.concours)}</div><div class="row" style="margin-top:10px"><button class="btn green grow" data-a="accepter" data-id="${u.id}">Accepter</button><button class="btn red grow" data-a="refuser" data-id="${u.id}">Refuser</button></div></div>`).join('') || '<div class="card"><p class="muted">Aucune demande en attente.</p></div>'}`);
+    $$('[data-a]').forEach(b => b.onclick = async () => {
+      if (b.dataset.a === 'refuser' && !(await ask('Refuser cette demande ?', 'Refuser'))) return;
+      if (await run(() => API.rpc('compte_statut', { uid: b.dataset.id, action: b.dataset.a }), 'Fait')) go('gestion');
+    });
+  }
   VIEWS.gestion = async preset => {
+    if (me.role !== 'admin') return validations();
     const ST = { en_attente: 'En attente', actif: 'Actif', bloque: 'Bloqué', suspendu: 'Suspendu', refuse: 'Refusé', desactive: 'Désactivé' };
     shell(`<h2>Comptes</h2><button class="btn gold full" id="add">＋ Créer un compte activé</button><div class="grid" style="margin-top:10px"><input id="q" placeholder="🔎 Nom ou numéro"><select id="r"><option value="">Tous les rôles</option><option value="apprenant">Apprenants</option><option value="accompagnant">Accompagnants</option></select><select id="s"><option value="">Tous les statuts</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${preset === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div id="list"></div>
       <h2>Sauvegarde</h2><div class="card"><p class="muted">Copie des comptes, sujets et essais (sans les fichiers médias).</p><button class="btn ghost" id="bk">Télécharger (JSON)</button></div>`);
@@ -757,7 +767,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     $('#list').onclick = async e => {
       const b = e.target.closest('[data-a]'); if (!b) return; const { a, id } = b.dataset, u = list.find(x => x.id === id);
       if (a === 'perms') {
-        const P = [['creer', 'Créer des sujets'], ['modifier', 'Modifier les sujets'], ['resultats', 'Voir les résultats']];
+        const P = [['creer', 'Créer des sujets'], ['modifier', 'Modifier les sujets'], ['resultats', 'Voir les résultats'], ['valider', 'Valider les inscriptions']];
         const m = modal(`<form><h3>Autorisations de ${esc(u.prenom)}</h3>${P.map(([k, l]) => `<label><input type="checkbox" name="${k}" ${u.permissions.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}<p class="muted">Tout décocher remet le compte en apprenant.</p><div class="row"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Enregistrer</button></div></form>`);
         $('form', m).onsubmit = async ev => { ev.preventDefault(); if (await run(() => API.rpc('compte_permissions', { uid: id, perms: Object.keys(data(ev.target)) }), 'Autorisations enregistrées')) { m.remove(); load(); } };
       } else if (a === 'pw') {
