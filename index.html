@@ -228,7 +228,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     sujet_lire({ sid }) { if (!can('creer')) need('modifier'); return suj(sid); },
     sujet_enregistrer({ p }) {
       need(p.id ? 'modifier' : 'creer');
-      if (!p.numero?.trim() || !p.titre?.trim()) fail('Numéro et titre obligatoires');
+      p.numero = p.numero?.trim() || ''; p.titre = p.titre?.trim() || [p.matiere, p.concours].filter(Boolean).join(' – ') || 'Sujet du ' + new Date().toLocaleDateString('fr-FR');
       if (!p.questions?.length) fail('Ajoutez au moins une question');
       p.questions.forEach((q, i) => { if (q.options.length < 2) fail(`Question ${i + 1} : au moins deux propositions`); if (!q.correct.length) fail(`Question ${i + 1} : aucune bonne réponse`); });
       let s = p.id ? suj(p.id) : null;
@@ -243,7 +243,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       else s.statut = action === 'depublier' ? 'depublie' : 'brouillon';
       log('Sujet : ' + action, s.titre);
     },
-    sujet_dupliquer({ sid }) { need('creer'); const s = JSON.parse(JSON.stringify(suj(sid))); Object.assign(s, { id: uid(), titre: s.titre + ' (copie)', numero: s.numero + '-bis', statut: 'brouillon', created_at: now() }); D.sujets.unshift(s); return s.id; },
+    sujet_dupliquer({ sid }) { need('creer'); const s = JSON.parse(JSON.stringify(suj(sid))); Object.assign(s, { id: uid(), titre: s.titre + ' (copie)', numero: s.numero ? s.numero + '-bis' : '', statut: 'brouillon', created_at: now() }); D.sujets.unshift(s); return s.id; },
     sujet_supprimer({ sid }) { admin(); log('Sujet supprimé', suj(sid).titre); D.sujets = D.sujets.filter(s => s.id !== sid); D.essais = D.essais.filter(a => a.subject_id !== sid); },
     essai_demarrer({ sid }) {
       act(); const s = suj(sid); if (s.statut !== 'publie') fail('Sujet indisponible');
@@ -383,41 +383,81 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
         else if (fn === O.setFillCMYKColor) isRed = a[1] > .6 && a[2] > .5 && a[0] < .4;
         else if (fn === O.showText) for (const g of a[0]) if (g && g.unicode) for (const ch of g.unicode.normalize('NFKC')) if (ch.trim()) { chars += ch; red.push(isRed); }
       });
-      const lines = []; let line = '', y = null;
-      const flush = () => { if (line.trim()) lines.push(line.replace(/\s+/g, ' ').trim()); line = ''; };
+      // Texte replacé ligne par ligne. Les filigranes (texte incliné) sont ignorés.
+      // Dans un sujet en tableau, le n° (colonne de gauche) et les lettres des réponses (colonne de droite) sont mis à part.
+      const view = page.getViewport({ scale: 1 }), W = view.width, H = view.height, items = [], marks = [];
+      let table = false;
       for (const it of (await page.getTextContent()).items) {
-        if (y !== null && Math.abs(it.transform[5] - y) > 3 && it.str.trim()) flush();
-        line += it.str; if (it.str.trim()) y = it.transform[5]; if (it.hasEOL) flush();
+        const str = it.str.trim(); if (!str || Math.abs(it.transform[1]) > .01) continue;
+        const x = it.transform[4], y = it.transform[5];
+        if (x > W * .8 && /^[A-H]([\s,;\/]*[A-H]){0,7}$/.test(str)) { marks.push({ y, letters: str }); table = true; }
+        else if (x < W * .16 && /^\d{1,3}$/.test(str)) table = true;
+        else items.push({ x, y, w: it.width, s: it.str });
       }
-      flush();
+      items.sort((a, b) => b.y - a.y);
+      const rows = [];
+      for (const it of items) { const r = rows[rows.length - 1]; if (r && r.y - it.y <= 3) r.items.push(it); else rows.push({ y: it.y, items: [it] }); }
       let cur = 0;
-      pages.push(lines.map(t => {
+      pages.push({ table, marks, lines: rows.map(r => {
+        r.items.sort((a, b) => a.x - b.x);
+        let t = '', end = null;
+        for (const it of r.items) { if (end !== null && it.x - end > 1.5) t += ' '; t += it.s; end = it.x + it.w; }
+        t = t.replace(/\s+/g, ' ').trim();
+        const line = { t, x: r.items[0].x / W, y: r.y, h: r.y / H, red: false };
         const key = t.replace(/\s/g, '').normalize('NFKC'), at = chars.indexOf(key, cur);
-        if (at < 0) return { t, red: false };
-        cur = at + key.length;
-        const from = /^[A-Ha-h][).]/.test(key) ? at + 2 : at, part = red.slice(from, cur);
-        return { t, red: part.filter(Boolean).length > part.length / 2 };
-      }));
+        if (at >= 0) {
+          cur = at + key.length;
+          const part = red.slice(/^[A-Ha-h][).]/.test(key) ? at + 2 : at, cur);
+          line.red = part.filter(Boolean).length > part.length / 2;
+        }
+        return line;
+      }) });
     }
     return parseLines(pages);
   }
+  const OPTION = /^[A-Ha-h]\s?[).]\s*/;
+  const ANSWER = /^(?:bonnes?\s+)?(?:r[ée]ponses?|corrig[ée])\s*:?\s*([A-H](?:(?:\s|,|;|\/|&|-|et)*[A-H])*)\s*\.?$/i;
+  const indexes = letters => [...new Set(letters.replace(/et/g, '').toUpperCase().match(/[A-H]/g) || [])].map(c => c.charCodeAt(0) - 65).sort();
   function parseLines(pages) {
-    const count = {};
-    pages.forEach(p => new Set(p.map(l => l.t.replace(/\d+/g, '#'))).forEach(k => count[k] = (count[k] || 0) + 1));
-    const noise = t => (pages.length > 1 && count[t.replace(/\d+/g, '#')] > 1 && !/^([A-H][).]|\d+\s*[).\-])/.test(t)) || /@|www\.|^page\s*\d+|^\d+\s*\/\s*\d+$|^\d+$|(\+226|tél|contact)\s*:?\s*\d/i.test(t);
+    // En-têtes et pieds de page répétés
+    const count = {}, edge = l => l.h > .915 || l.h < .09, gen = l => l.t.replace(/\d+/g, '#');
+    pages.forEach(p => new Set(p.lines.filter(edge).map(gen)).forEach(k => count[k] = (count[k] || 0) + 1));
+    const noise = l => (edge(l) && count[gen(l)] > 1) || /@|www\.|^page\s*\d+|^\d+\s*\/\s*\d+$|^\d+$|(\+226|tél|contact).*\d{2}[\s.]?\d{2}[\s.]?\d{2}/i.test(l.t);
+    // Sujet en tableau : marge gauche des énoncés (celle qui précède le plus souvent une proposition A)
+    const seen = {};
+    pages.filter(p => p.table).forEach(p => p.lines.forEach((l, i) => {
+      const prev = p.lines[i - 1];
+      if (prev && /^A\s?[).]/.test(l.t) && !OPTION.test(prev.t) && prev.x < l.x) { const k = prev.x.toFixed(2); seen[k] = (seen[k] || 0) + 1; }
+    }));
+    const best = Object.entries(seen).sort((a, b) => b[1] - a[1])[0], stemX = best && best[1] > 1 ? +best[0] : null;
     const out = []; let q = null;
-    for (const l of pages.flat()) {
-      if (noise(l.t)) continue;
-      let m;
-      if ((m = /^(\d{1,3})\s*[).\-:]\s*(.+)/.exec(l.t)) && (!q || q.options.length)) { q = { enonce: m[2], options: [], correct: [], explication: '' }; out.push(q); }
-      else if (q && /^A[).]/.test(l.t) | /^[B-H][).]/.test(l.t)) {
-        // plusieurs propositions peuvent partager une ligne
-        l.t.split(/\s+(?=[B-H]\)\s)/).forEach(part => { if (l.red) q.correct.push(q.options.length); q.options.push(part.replace(/^[A-H][).]\s*/, '')); });
-      } else if (q) {
-        if (!q.options.length) q.enonce += ' ' + l.t; else q.options[q.options.length - 1] += ' ' + l.t;
+    const start = enonce => { q = { enonce, options: [], correct: [], explication: '', at: {}, sure: [] }; out.push(q); };
+    pages.forEach((page, n) => {
+      const touch = y => { const s = q.at[n] || (q.at[n] = [y, y]); s[0] = Math.min(s[0], y); s[1] = Math.max(s[1], y); };
+      for (const l of page.lines) {
+        if (noise(l)) continue;
+        const inTable = page.table && stemX !== null;
+        let m;
+        if (q && (m = ANSWER.exec(l.t))) { q.sure = indexes(m[1]); q.closed = true; continue; }
+        if ((m = /^(\d{1,3})\s*[).\-:]\s*(.+)/.exec(l.t)) && (!q || q.options.length)) start(m[2]);
+        else if (q && OPTION.test(l.t)) {
+          // plusieurs propositions peuvent partager une ligne
+          l.t.split(/\s+(?=[B-Hb-h]\)\s)/).forEach(part => { if (l.red) q.correct.push(q.options.length); q.options.push(part.replace(OPTION, '')); });
+        } else if (inTable && Math.abs(l.x - stemX) < .012 && (!q || q.options.length)) start(l.t);
+        else if (stemX !== null && l.x > .3) continue; // titre de rubrique centré
+        else if (!q || q.closed) continue;
+        else if (!q.options.length) q.enonce += ' ' + l.t;
+        else q.options[q.options.length - 1] += ' ' + l.t;
+        touch(l.y);
       }
-    }
-    return out;
+      // chaque lettre de la colonne « Réponse » va à la question située à la même hauteur
+      for (const mark of page.marks) {
+        let near = null, dist = 20;
+        for (const x of out) { const s = x.at[n]; if (!s) continue; const d = Math.max(s[0] - mark.y, mark.y - s[1], 0); if (d < dist) { dist = d; near = x; } }
+        if (near) near.sure = indexes(mark.letters);
+      }
+    });
+    return out.filter(x => x.options.length).map(x => ({ enonce: x.enonce, options: x.options, correct: x.sure.length ? x.sure.filter(i => i < x.options.length) : x.correct, explication: '' }));
   }
   window.IMPORT = { fromText, toText, fromHTML, fromPDF };
 })();
@@ -575,7 +615,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       const q = $('#search').value.toLowerCase();
       let l = list.filter(s => (s.numero + ' ' + s.titre).toLowerCase().includes(q) && $$('[data-f]').every(f => !f.value || String(s[f.dataset.f]) === f.value));
       if ($('#sort').value === 'num') l = [...l].sort((a, b) => a.numero.localeCompare(b.numero, 'fr', { numeric: true }));
-      $('#list').innerHTML = l.map(s => `<div class="card"><span class="tag">N° ${esc(s.numero)}</span>${[s.matiere, s.niveau, s.concours, s.annee].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('')}${editor() ? `<span class="tag ${STAT[s.statut][0]}">${STAT[s.statut][1]}</span>` : ''}
+      $('#list').innerHTML = l.map(s => `<div class="card">${s.numero ? `<span class="tag">N° ${esc(s.numero)}</span>` : ''}${[s.matiere, s.niveau, s.concours, s.annee].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('')}${editor() ? `<span class="tag ${STAT[s.statut][0]}">${STAT[s.statut][1]}</span>` : ''}
         <h3>${esc(s.titre)}</h3><p class="muted">${s.nb} questions · ${s.duree_min ? s.duree_min + ' min' : 'sans chronomètre'} · sur ${F(s.bareme)}${s.meilleure != null ? ' · meilleure : <b>' + F(s.meilleure) + '</b>' : ''}</p>
         <div class="row">${s.statut === 'publie' ? `<button class="btn ${s.en_cours ? 'green' : ''}" data-a="play" data-id="${s.id}">${s.en_cours ? 'Reprendre' : 'Commencer'}</button>` : ''}
         ${editor() ? `${can('modifier') ? `<button class="btn sm ghost" data-a="edit" data-id="${s.id}">Modifier</button>` : ''}${s.statut === 'publie' ? `<button class="btn sm ghost" data-a="depublier" data-id="${s.id}">Dépublier</button>` : `<button class="btn sm gold" data-a="publier" data-id="${s.id}">Publier</button><button class="btn sm ghost" data-a="plan" data-id="${s.id}">Planifier</button>`}${can('creer') ? `<button class="btn sm ghost" data-a="dup" data-id="${s.id}">Dupliquer</button>` : ''}${me.role === 'admin' ? `<button class="btn sm red" data-a="del" data-id="${s.id}">Supprimer</button>` : ''}` : ''}</div></div>`).join('') || '<p class="muted">Aucun sujet ne correspond.</p>';
@@ -602,12 +642,11 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   VIEWS.editeur = async id => {
     const s = id ? await API.rpc('sujet_lire', { sid: id }) : { bareme: 20, partiel: false, questions: [] };
     const media = {}, f = (k, l, t = 'text') => `<div><label>${l}</label><input name="${k}" type="${t}" value="${esc(s[k])}"></div>`;
-    shell(`<h2>${id ? 'Modifier le sujet' : 'Nouveau sujet'}</h2><form id="ed" class="card"><div class="grid">${f('numero', 'Numéro *')}${f('titre', 'Titre *')}${f('niveau', 'Niveau (BEPC, BAC, Licence)')}${f('concours', 'Concours')}${f('matiere', 'Matière')}${f('annee', 'Année', 'number')}${f('duree_min', 'Durée (minutes)', 'number')}${f('bareme', 'Barème', 'number')}</div>
+    shell(`<h2>${id ? 'Modifier le sujet' : 'Nouveau sujet'}</h2><form id="ed" class="card"><div class="row"><label class="btn sm">⬆ Importer HTML<input type="file" hidden data-imp="html" accept=".html,.htm"></label><label class="btn sm">⬆ Importer PDF<input type="file" hidden data-imp="pdf" accept=".pdf"></label></div><div class="grid">${f('numero', 'Numéro (facultatif)')}${f('titre', 'Titre (facultatif)')}<div><label>Niveau</label><select name="niveau">${[...new Set(['', 'BEPC', 'BAC', 'Licence', 'Professionnel', s.niveau || ''])].map(v => `<option value="${esc(v)}" ${v === (s.niveau || '') ? 'selected' : ''}>${esc(v) || '— Choisir —'}</option>`).join('')}</select></div>${f('concours', 'Concours')}${f('matiere', 'Matière')}${f('annee', 'Année', 'number')}${f('duree_min', 'Durée (minutes)', 'number')}${f('bareme', 'Barème', 'number')}</div>
       <label><input type="checkbox" name="partiel" ${s.partiel ? 'checked' : ''}>Notation partielle</label>
       <label>Questions</label><p class="muted">Une ligne vide entre les questions. 1re ligne : énoncé. Puis les propositions ; <b>*</b> devant chaque bonne réponse ; <b>=</b> devant l’explication.</p>
       <textarea id="txt" rows="14" placeholder="Quelle est la capitale du Burkina Faso ?&#10;Bobo-Dioulasso&#10;*Ouagadougou&#10;=Capitale politique."></textarea>
-      <div class="row" style="margin-top:8px"><label class="btn sm ghost">📎 Média question<input type="file" hidden data-m="@" accept="image/*,audio/*,video/mp4,video/webm"></label><label class="btn sm ghost">📎 Média correction<input type="file" hidden data-m="=@" accept="image/*,audio/*,video/mp4,video/webm"></label>
-      <label class="btn sm">⬆ Importer HTML<input type="file" hidden data-imp="html" accept=".html,.htm"></label><label class="btn sm">⬆ Importer PDF<input type="file" hidden data-imp="pdf" accept=".pdf"></label></div>
+      <div class="row" style="margin-top:8px"><label class="btn sm ghost">📎 Média question<input type="file" hidden data-m="@" accept="image/*,audio/*,video/mp4,video/webm"></label><label class="btn sm ghost">📎 Média correction<input type="file" hidden data-m="=@" accept="image/*,audio/*,video/mp4,video/webm"></label></div>
       <p id="check" class="muted"></p><div id="prev"></div>
       <div class="row"><button type="button" class="btn ghost" id="cancel">Annuler</button><button class="btn gold grow">Enregistrer</button></div></form>`);
     const ta = $('#txt'); ta.value = IMPORT.toText(s.questions, media);
