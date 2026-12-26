@@ -113,19 +113,22 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     rpc: async (n, a) => must(await sb.rpc(n, a)),
     hasSession: async () => !!(await sb.auth.getSession()).data.session,
     async login(id, password) {
+      // la connexion la plus récente devient le seul appareil autorisé
+      const prendre = async () => { const r = await sb.rpc('prendre_session'); if (r.error) { await sb.auth.signOut({ scope: 'local' }); throw new Error('Connexion impossible, réessayez'); } };
       if (id.includes('@')) {
         if ((await sb.auth.signInWithPassword({ email: id.trim(), password })).error) throw new Error('Identifiants incorrects');
-        return;
+        return prendre();
       }
       const r = await sb.auth.signInWithPassword({ email: clean(id) + '@tel.crdc.invalid', password });
-      if (!r.error) return;
+      if (!r.error) return prendre();
       let s;
       try { s = await fn('connexion-admin', { phone: clean(id), password }); } catch (e) { throw new Error('Identifiants incorrects'); }
       must(await sb.auth.setSession(s));
+      await prendre();
     },
     register: d => fn('inscription', d),
     admin: d => fn('admin-comptes', d),
-    logout: () => sb.auth.signOut(),
+    logout: () => sb.auth.signOut({ scope: 'local' }),
     password: async p => must(await sb.auth.updateUser({ password: p })),
     reset: async email => must(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })),
     onRecovery: cb => sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') cb(); }),
@@ -427,6 +430,18 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     }
   }
 
+  // ---------- Un seul appareil par compte ----------
+  const AILLEURS = /autre appareil/;
+  if (window.API) {
+    const rpc = API.rpc;
+    API.rpc = async (n, a) => {
+      try { return await rpc(n, a); } catch (e) {
+        if (AILLEURS.test(e.message)) { clearInterval(timer); document.querySelectorAll('.modal').forEach(m => m.remove()); liens.clear(); await API.logout(); authScreen(); toast(e.message, true); }
+        throw e;
+      }
+    };
+  }
+
   // ---------- Ossature ----------
   function shell(body) {
     const tabs = [['accueil', '🏠', 'Accueil'], ['sujets', '📚', 'Sujets'], ['resultats', '📊', 'Résultats'], ...(me.role === 'admin' ? [['gestion', '⚙️', 'Gestion']] : can('valider') ? [['gestion', '✅', 'Validations']] : []), ['profil', '👤', 'Profil']];
@@ -446,6 +461,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   async function start() {
     if (!(await API.hasSession())) return authScreen();
     const m = await run(() => API.rpc('me')); if (m) store.set('crdc_admin', m.role === 'admin' ? 1 : 0);
+    if (!(await API.hasSession())) return;
     go('accueil');
   }
 
@@ -591,11 +607,11 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     const rep = { ...a.answers, ...(saved?.rep || {}) }, rev = new Set(saved?.rev || a.review);
     const end = a.reste == null ? null : Date.now() + a.reste * 1000;
     let i = 0, finished = false;
-    const sync = async () => { store.set(K, { rep, rev: [...rev] }); try { const ok = await API.rpc('essai_sauver', { aid: a.id, rep, revoir: [...rev] }); if (!ok && !finished) finish(true); } catch (e) { toast('Hors connexion : réponses gardées sur le téléphone'); } };
+    const sync = async () => { store.set(K, { rep, rev: [...rev] }); try { const ok = await API.rpc('essai_sauver', { aid: a.id, rep, revoir: [...rev] }); if (!ok && !finished) finish(true); } catch (e) { if (!AILLEURS.test(e.message)) toast('Hors connexion : réponses gardées sur le téléphone'); } };
     const finish = async auto => {
       if (finished) return; finished = true; clearInterval(timer); $$('.modal').forEach(m => m.remove());
       try { if (!auto) await API.rpc('essai_sauver', { aid: a.id, rep, revoir: [...rev] }); const c = await API.rpc('essai_terminer', { aid: a.id }); store.set(K, null); go('correction', c); }
-      catch (e) { finished = false; toast('Envoi impossible : vérifiez la connexion puis réessayez', true); }
+      catch (e) { finished = false; if (!AILLEURS.test(e.message)) toast('Envoi impossible : vérifiez la connexion puis réessayez', true); }
     };
     const clock = () => { const el = $('#clock'); if (!el || end == null) return; const r = Math.max(0, Math.round((end - Date.now()) / 1000)); el.textContent = `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; el.classList.toggle('low', r < 60); if (!r) finish(true); };
     const draw = async () => {
