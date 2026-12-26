@@ -234,7 +234,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       p.questions.forEach((q, i) => { if (q.options.length < 2) fail(`Question ${i + 1} : au moins deux propositions`); if (!q.correct.length) fail(`Question ${i + 1} : aucune bonne réponse`); });
       let s = p.id ? suj(p.id) : null;
       if (!s) { s = { id: uid(), statut: 'brouillon', created_at: now() }; D.sujets.unshift(s); }
-      Object.assign(s, { ...p, id: s.id, version_id: uid(), bareme: +p.bareme || 20, duree_min: +p.duree_min || null });
+      Object.assign(s, { ...p, id: s.id, version_id: uid(), bareme: +p.bareme || p.questions.length, duree_min: +p.duree_min || null });
       log('Sujet enregistré', s.titre); return s.id;
     },
     sujet_etat({ sid, action, quand }) {
@@ -652,9 +652,9 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   };
 
   VIEWS.editeur = async id => {
-    const s = id ? await API.rpc('sujet_lire', { sid: id }) : { bareme: 20, partiel: false, questions: [] };
+    const s = id ? await API.rpc('sujet_lire', { sid: id }) : { partiel: false, questions: [] };
     const media = {}, f = (k, l, t = 'text') => `<div><label>${l}</label><input name="${k}" type="${t}" value="${esc(s[k])}"></div>`;
-    shell(`<h2>${id ? 'Modifier le sujet' : 'Nouveau sujet'}</h2><form id="ed" class="card"><div class="row"><label class="btn sm">⬆ Importer HTML<input type="file" hidden data-imp="html" accept=".html,.htm"></label><label class="btn sm">⬆ Importer PDF<input type="file" hidden data-imp="pdf" accept=".pdf"></label></div><div class="grid">${f('numero', 'Numéro (facultatif)')}${f('titre', 'Titre (facultatif)')}<div><label>Niveau</label><select name="niveau">${[...new Set(['', 'BEPC', 'BAC', 'Licence', 'Professionnel', s.niveau || ''])].map(v => `<option value="${esc(v)}" ${v === (s.niveau || '') ? 'selected' : ''}>${esc(v) || '— Choisir —'}</option>`).join('')}</select></div>${f('concours', 'Concours')}${f('matiere', 'Matière')}${f('annee', 'Année', 'number')}${f('duree_min', 'Durée (minutes)', 'number')}${f('bareme', 'Barème', 'number')}</div>
+    shell(`<h2>${id ? 'Modifier le sujet' : 'Nouveau sujet'}</h2><form id="ed" class="card"><div class="row"><label class="btn sm">⬆ Importer HTML<input type="file" hidden data-imp="html" accept=".html,.htm"></label><label class="btn sm">⬆ Importer PDF<input type="file" hidden data-imp="pdf" accept=".pdf"></label></div><div class="grid">${f('numero', 'Numéro (facultatif)')}${f('titre', 'Titre (facultatif)')}<div><label>Niveau</label><select name="niveau">${[...new Set(['', 'BEPC', 'BAC', 'Licence', 'Professionnel', s.niveau || ''])].map(v => `<option value="${esc(v)}" ${v === (s.niveau || '') ? 'selected' : ''}>${esc(v) || '— Choisir —'}</option>`).join('')}</select></div>${f('concours', 'Concours')}${f('matiere', 'Matière')}${f('annee', 'Année', 'number')}${f('duree_min', 'Durée (minutes)', 'number')}<div><label>Barème</label><input name="bareme" type="number" min="1" step="any" value="${s.bareme != null && +s.bareme !== s.questions.length ? +s.bareme : ''}" placeholder="Auto : 1 pt/question"></div></div>
       <label><input type="checkbox" name="partiel" ${s.partiel ? 'checked' : ''}>Notation partielle</label>
       <label>Questions</label><p class="muted">Une ligne vide entre les questions. 1re ligne : énoncé. Puis les propositions ; <b>*</b> devant chaque bonne réponse ; <b>=</b> devant l’explication.</p>
       <textarea id="txt" rows="14" placeholder="Quelle est la capitale du Burkina Faso ?&#10;Bobo-Dioulasso&#10;*Ouagadougou&#10;=Capitale politique."></textarea>
