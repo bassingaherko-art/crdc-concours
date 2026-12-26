@@ -341,25 +341,36 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   }
   const pick = (o, keys) => { for (const k of keys) if (o[k] !== undefined) return o[k]; };
   const strip = v => new DOMParser().parseFromString(String(v ?? ''), 'text/html').body.textContent.trim();
+  // Une question écrite en objet {question, options, reponse} ou en liste [énoncé, [propositions], réponse, thème, explication].
   function normal(o) {
     if (!o || typeof o !== 'object') return null;
-    const enonce = pick(o, ['enonce', 'énoncé', 'question', 'q', 'text']);
-    let options = pick(o, ['options', 'propositions', 'choices', 'choix', 'opts', 'o']);
-    let c = pick(o, ['correct', 'reponses', 'réponses', 'reponse', 'réponse', 'bonnes', 'answer', 'answers', 'a', 'r', 'c']);
-    if (enonce === undefined || !Array.isArray(options) || c === undefined) return null;
+    const list = Array.isArray(o);
+    if (list && !(typeof o[0] === 'string' && Array.isArray(o[1]) && o[1].length > 1 && o[1].every(x => typeof x === 'string'))) return null;
+    const enonce = list ? o[0] : pick(o, ['enonce', 'énoncé', 'question', 'q', 'text']);
+    let options = list ? o[1] : pick(o, ['options', 'propositions', 'choices', 'choix', 'opts', 'o']);
+    const c = list ? o[2] : pick(o, ['correct', 'reponses', 'réponses', 'reponse', 'réponse', 'bonnes', 'answer', 'answers', 'a', 'r', 'c']);
+    if (typeof enonce !== 'string' || !Array.isArray(options) || c === undefined) return null;
     options = options.map(strip);
-    const correct = (Array.isArray(c) ? c : [c]).map(x => {
-      if (typeof x === 'number') return x;
-      const t = String(x).trim(); if (/^[A-Z]$/i.test(t)) return t.toUpperCase().charCodeAt(0) - 65;
-      return options.indexOf(strip(t));
-    }).filter(x => x >= 0 && x < options.length);
-    return { enonce: strip(enonce), options, correct, explication: strip(pick(o, ['explication', 'explanation', 'exp', 'e', 'justification'])) };
+    // « a) », « b) »… en tête de chaque proposition : l'application met déjà ses propres lettres
+    const prefix = /^([a-h])\s?[).]\s*/i;
+    const lettered = options.every((x, i) => prefix.exec(x)?.[1].toUpperCase().charCodeAt(0) === 65 + i);
+    const full = options; if (lettered) options = options.map(x => x.replace(prefix, ''));
+    const correct = [...new Set((Array.isArray(c) ? c : [c]).flatMap(x => {
+      if (typeof x === 'number') return [x];
+      const t = String(x).trim();
+      const at = full.indexOf(strip(t)); if (at >= 0) return [at];
+      // une ou plusieurs lettres : « B », « AC », « a et c »
+      if (/^[A-H](\s*([,;\/&+-]|et)?\s*[A-H])*$/i.test(t)) return t.replace(/et/gi, '').toUpperCase().match(/[A-H]/g).map(l => l.charCodeAt(0) - 65);
+      return [options.indexOf(strip(t))];
+    }))].filter(x => Number.isInteger(x) && x >= 0 && x < options.length).sort();
+    const explication = list ? o[4] : pick(o, ['explication', 'explanation', 'exp', 'e', 'justification']);
+    return { enonce: strip(enonce), options, correct, explication: strip(explication) };
   }
   function fromHTML(html) {
     const scripts = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script')].map(x => x.textContent);
     let best = [];
     for (const s of scripts) {
-      const re = /\[\s*(?:(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*\{/g; let m;
+      const re = /\[\s*(?:(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*[\{\[]/g; let m;
       while ((m = re.exec(s))) {
         try { const list = literal(s, m.index).map(normal).filter(Boolean); if (list.length > best.length) best = list; } catch (e) {}
       }
