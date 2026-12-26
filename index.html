@@ -249,8 +249,8 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     essai_demarrer({ sid }) {
       act(); const s = suj(sid); if (s.statut !== 'publie') fail('Sujet indisponible');
       let a = D.essais.find(x => x.user_id === ME && x.subject_id === sid && !x.submitted_at);
-      if (!a) { a = { id: uid(), user_id: ME, subject_id: sid, titre: s.titre, matiere: s.matiere, questions: JSON.parse(JSON.stringify(s.questions)), answers: {}, review: [], bareme: s.bareme, partiel: s.partiel, expires_at: s.duree_min ? Date.now() + s.duree_min * 6e4 : null }; D.essais.push(a); }
-      return { id: a.id, titre: a.titre, answers: a.answers, review: a.review, reste: a.expires_at ? Math.max(0, Math.round((a.expires_at - Date.now()) / 1000)) : null, questions: a.questions.map(q => ({ enonce: q.enonce, options: q.options, media: q.media, multiple: q.correct.length > 1 })) };
+      if (!a) { a = { tour: Math.max(-1, ...D.essais.filter(x => x.user_id === ME && x.subject_id === sid).map(x => x.tour || 0)) + 1, id: uid(), user_id: ME, subject_id: sid, titre: s.titre, matiere: s.matiere, questions: JSON.parse(JSON.stringify(s.questions)), answers: {}, review: [], bareme: s.bareme, partiel: s.partiel, expires_at: s.duree_min ? Date.now() + s.duree_min * 6e4 : null }; D.essais.push(a); }
+      return { id: a.id, tour: a.tour, titre: a.titre, answers: a.answers, review: a.review, reste: a.expires_at ? Math.max(0, Math.round((a.expires_at - Date.now()) / 1000)) : null, questions: a.questions.map(q => ({ enonce: q.enonce, options: q.options, media: q.media, multiple: q.correct.length > 1 })) };
     },
     essai_sauver({ aid, rep, revoir }) { act(); const a = D.essais.find(x => x.id === aid && x.user_id === ME) || fail('Essai introuvable'); if (a.submitted_at) return false; a.answers = rep; a.review = revoir; return true; },
     essai_correction({ aid }) { act(); const a = D.essais.find(x => x.id === aid) || fail('Essai introuvable'); if (a.user_id !== ME) need('resultats'); if (!a.submitted_at) fail('Essai non terminé'); return a; },
@@ -704,6 +704,19 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   }
 
   // ---------- Traitement d'un sujet ----------
+  // Ordre d'affichage des propositions. tour 0 = ordre du sujet ; à chaque reprise, chacune change de place.
+  // Les réponses restent enregistrées avec leur numéro d'origine : la notation ne change pas.
+  function ordre(q, tour) {
+    const pos = q.options.map((o, j) => j);
+    if (q.options.some(o => /\b[A-H]\s*(et|ET|&|\+)\s*[A-H]\b/.test(o) || /(réponses?|propositions?)\s+[a-h]\s*(,|et\b|\))/i.test(o))) return pos;
+    const libres = pos.filter(j => !/^(toutes?|tous|aucune?)\b.*(réponses?|propositions?|ci-dessus|précéd|cit[ée])|^(toutes( les)?|aucune?)\s*\.?$/i.test(q.options[j].trim()));
+    let h = 2166136261; for (const c of q.enonce + q.options.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+    const suivant = libres.map((_, k) => k); // une seule boucle passant par toutes les places (mélange de Sattolo)
+    for (let k = suivant.length - 1; k > 0; k--) { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; const r = Math.floor(h / 2 ** 32 * k); [suivant[k], suivant[r]] = [suivant[r], suivant[k]]; }
+    const out = [...pos];
+    libres.forEach((place, k) => { let x = k; for (let t = 0; t < (tour || 0) % libres.length; t++) x = suivant[x]; out[place] = libres[x]; });
+    return out;
+  }
   VIEWS.essai = async sid => {
     const a = await API.rpc('essai_demarrer', { sid }), K = 'crdc_essai_' + a.id, saved = store.get(K);
     const rep = { ...a.answers, ...(saved?.rep || {}) }, rev = new Set(saved?.rev || a.review);
@@ -720,7 +733,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       const q = a.questions[i], sel = rep[i] || [], media = await mediaHTML(q.media), n = a.questions.length, done = Object.values(rep).filter(x => x.length).length;
       shell(`<div class="row"><button class="btn sm ghost" id="quit">Quitter</button><b class="grow">${esc(a.titre)}</b>${end ? '<span class="timer" id="clock"></span>' : ''}</div>
         <div class="bar" style="margin:12px 0"><i style="width:${done / n * 100}%"></i></div><p class="muted">Question ${i + 1} sur ${n}${q.multiple ? ' · plusieurs réponses possibles' : ''}</p>
-        <div class="q">${esc(q.enonce)}</div>${media}${q.options.map((o, j) => `<button class="opt ${sel.includes(j) ? 'sel' : ''}" data-o="${j}" aria-pressed="${sel.includes(j)}"><b>${String.fromCharCode(65 + j)}</b><span>${esc(o)}</span></button>`).join('')}
+        <div class="q">${esc(q.enonce)}</div>${media}${ordre(q, a.tour).map((j, place) => `<button class="opt ${sel.includes(j) ? 'sel' : ''}" data-o="${j}" aria-pressed="${sel.includes(j)}"><b>${String.fromCharCode(65 + place)}</b><span>${esc(q.options[j])}</span></button>`).join('')}
         <div class="row"><button class="btn ghost grow" id="prev" ${i ? '' : 'disabled'}>← Précédent</button><button class="btn ${rev.has(i) ? 'gold' : 'ghost'}" id="mark">⚑ À revoir</button><button class="btn grow" id="next">${i < n - 1 ? 'Suivant →' : 'Récapitulatif'}</button></div>
         <button class="btn green full" id="end" style="margin-top:14px">Terminer</button>`);
       $('nav').remove(); clock();
@@ -745,7 +758,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     const p = c.score / c.bareme * 100;
     const blocks = await Promise.all(c.questions.map(async (q, i) => {
       const sel = c.answers[i] || [];
-      return `<div class="card"><div class="cq">${i + 1}. ${esc(q.enonce)}</div>${await mediaHTML(q.media)}${q.options.map((o, j) => `<div class="ca ${q.correct.includes(j) ? 'good' : sel.includes(j) ? 'wrong' : ''}">${String.fromCharCode(65 + j)}. ${esc(o)}${sel.includes(j) ? ' <b>(votre choix)</b>' : ''}</div>`).join('')}${q.explication ? `<p>💡 ${esc(q.explication)}</p>` : ''}${await mediaHTML(q.media_corr)}</div>`;
+      return `<div class="card"><div class="cq">${i + 1}. ${esc(q.enonce)}</div>${await mediaHTML(q.media)}${ordre(q, c.tour).map((j, place) => `<div class="ca ${q.correct.includes(j) ? 'good' : sel.includes(j) ? 'wrong' : ''}">${String.fromCharCode(65 + place)}. ${esc(q.options[j])}${sel.includes(j) ? ' <b>(votre choix)</b>' : ''}</div>`).join('')}${q.explication ? `<p>💡 ${esc(q.explication)}</p>` : ''}${await mediaHTML(q.media_corr)}</div>`;
     }));
     view = 'resultats';
     shell(`<div class="card" style="text-align:center"><div class="ring" style="--p:${p}"><div><b>${F(c.score)}</b><span class="muted">sur ${F(c.bareme)}</span></div></div>
