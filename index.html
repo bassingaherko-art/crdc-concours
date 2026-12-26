@@ -659,8 +659,10 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       <label>Questions</label><p class="muted">Une ligne vide entre les questions. 1re ligne : énoncé. Puis les propositions ; <b>*</b> devant chaque bonne réponse ; <b>=</b> devant l’explication.</p>
       <textarea id="txt" rows="14" placeholder="Quelle est la capitale du Burkina Faso ?&#10;Bobo-Dioulasso&#10;*Ouagadougou&#10;=Capitale politique."></textarea>
       <div class="row" style="margin-top:8px"><label class="btn sm ghost">📎 Média question<input type="file" hidden data-m="@" accept="image/*,audio/*,video/mp4,video/webm"></label><label class="btn sm ghost">📎 Média correction<input type="file" hidden data-m="=@" accept="image/*,audio/*,video/mp4,video/webm"></label></div>
-      <p id="check" class="muted"></p><div id="prev"></div>
-      <div class="row"><button type="button" class="btn ghost" id="cancel">Annuler</button><button class="btn gold grow">Enregistrer</button></div></form>`);
+      <p id="envoi" role="status" hidden></p><p id="check" class="muted"></p><div id="prev"></div>
+      <div class="row"><button type="button" class="btn ghost" id="cancel">Annuler</button><button class="btn gold grow" id="save">Enregistrer</button></div></form>`);
+    let envois = 0;
+    const suivi = n => { envois += n; const b = $('#save'), p = $('#envoi'); if (!b) return; b.disabled = envois > 0; b.textContent = envois ? 'Patientez…' : 'Enregistrer'; p.hidden = !envois; p.innerHTML = '<span class="tag warn">⏳ Envoi du fichier en cours. Une vidéo peut prendre une à deux minutes. Ne quittez pas cette page.</span>'; };
     const ta = $('#txt'); ta.value = IMPORT.toText(s.questions, media);
     const check = () => {
       const q = IMPORT.fromText(ta.value, media), bad = q.map((x, i) => x.options.length < 2 || !x.correct.length ? i + 1 : 0).filter(Boolean);
@@ -674,7 +676,9 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       if (file.size > 20e6) return toast('20 Mo maximum', true);
       const name0 = file.name;
       if (file.type.startsWith('image/')) file = await resize(file, 1280);
-      const path = await run(() => API.upload('medias', file, file.type === 'image/jpeg' ? 'image.jpg' : name0)); if (!path) return;
+      suivi(1);
+      const path = await run(() => API.upload('medias', file, file.type === 'image/jpeg' ? 'image.jpg' : name0)); suivi(-1);
+      if (!path || !ta.isConnected) { inp.value = ''; return; }
       const key = 'm' + (Object.keys(media).length + 1) + '.' + (file.type.split('/')[1] || 'bin'); media[key] = path;
       const pos = ta.value.indexOf('\n\n', ta.selectionStart), at = pos < 0 ? ta.value.length : pos;
       ta.value = ta.value.slice(0, at) + '\n' + inp.dataset.m + key + ta.value.slice(at); check(); toast('Média ajouté à la question'); inp.value = '';
@@ -688,7 +692,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       toast(`${q.length} question(s) importée(s)${none ? `, ${none} sans réponse détectée` : ''}. Vérifiez avant d’enregistrer.`, !!none);
     }));
     $('#ed').onsubmit = async e => {
-      e.preventDefault(); const p = data(e.target); p.partiel = !!p.partiel; p.questions = IMPORT.fromText(ta.value, media); if (id) p.id = id;
+      e.preventDefault(); if (envois) return toast('Attendez la fin de l’envoi du fichier', true); const p = data(e.target); p.partiel = !!p.partiel; p.questions = IMPORT.fromText(ta.value, media); if (id) p.id = id;
       if (await run(() => API.rpc('sujet_enregistrer', { p }), 'Sujet enregistré')) go('sujets');
     };
   };
