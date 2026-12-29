@@ -128,6 +128,17 @@ h2.titre{font-size:1.55rem}
 .signaler button{background:none;border:0;color:var(--title);font:700 .95rem Montserrat,system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:8px}
 .reponse{border-left:7px solid var(--gold)}.reponse p{margin:6px 0 0;white-space:pre-wrap}
 .modal textarea{resize:vertical}
+/* Champs et présentation */
+[hidden]{display:none!important}
+.grid.une{grid-template-columns:1fr}
+.grid>.large{grid-column:1/-1}
+.grid.trois{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid.trois .kpi{padding:8px 4px;text-align:center}.grid.trois .kpi b{font-size:1.35rem}.grid.trois .kpi span{font-size:.72rem;display:block;overflow-wrap:anywhere}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.sugg:empty{display:none}
+.sugg button{border:1px solid var(--line);background:var(--bg);color:var(--title);border-radius:99px;padding:8px 12px;font:600 .85rem system-ui,sans-serif;cursor:pointer}
+.gerer>summary{list-style:none;cursor:pointer;display:block}.gerer>summary::-webkit-details-marker{display:none}
+.gerer[open]{flex-basis:100%}.gerer>.row{margin-top:8px}
+.suite summary{cursor:pointer;color:var(--title);font-weight:700;padding:6px 0 12px}
 </style>
 </head>
 <body>
@@ -412,6 +423,14 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     });
   }
   const pwd = (name, label) => `<label>${label}</label><input type="password" name="${name}" required minlength="8" autocomplete="${name === 'password' ? 'current-password' : 'new-password'}">`;
+  const VILLES = ['Ouagadougou', 'Bobo-Dioulasso', 'Koudougou', 'Ouahigouya', 'Banfora', 'Kaya', 'Fada N’Gourma', 'Dédougou', 'Tenkodogo', 'Gaoua', 'Dori', 'Koupéla', 'Houndé', 'Ziniaré', 'Manga'];
+  const CONCOURS = ['Concours direct', 'Concours professionnel'];
+  const simple = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const sugg = (name, values) => { const vus = new Set(), l = values.filter(v => v && !vus.has(simple(v)) && vus.add(simple(v))); return `<div class="sugg" data-for="${name}">${l.map((v, i) => `<button type="button" data-s="${esc(v)}" ${i > 3 ? 'hidden' : ''}>${esc(v)}</button>`).join('')}</div>`; };
+  const filtrer = input => { const box = $(`.sugg[data-for="${input.name}"]`, input.form || document); if (!box) return; const q = simple(input.value); let n = 0;
+    $$('button', box).forEach(b => { const v = simple(b.dataset.s); b.hidden = !(v !== q && v.includes(q) && n < 4); if (!b.hidden) n++; }); };
+  document.addEventListener('input', e => { if (e.target.name) filtrer(e.target); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; const box = b.closest('.sugg'), i = $(`[name="${box.dataset.for}"]`, b.closest('form') || document); i.value = b.dataset.s; i.dispatchEvent(new Event('input', { bubbles: true })); });
   const seePwd = `<label class="see"><input type="checkbox" data-see> Voir le mot de passe</label>`;
   document.addEventListener('change', e => { if (e.target.matches('[data-see]')) $$('input[data-pw],input[type=password]', e.target.closest('form')).forEach(i => { i.dataset.pw = 1; i.type = e.target.checked ? 'text' : 'password'; }); });
   const data = form => Object.fromEntries(new FormData(form));
@@ -446,8 +465,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     <p>Le compte est personnel. La diffusion des contenus sans l’accord du CRDC est interdite.</p>
     <p>Un apprenant sans activité pendant 7 jours est bloqué ; l’administrateur peut le débloquer.</p>
     <p>Données collectées : nom, prénom, téléphone, adresse e-mail (facultative), ville, sexe (facultatif), concours préparé, photo, réponses et notes. Y ont accès : vous, l’administrateur et les accompagnants autorisés.</p>
-    <p>Hébergeurs : Supabase (données) et GitHub (site). Vous pouvez demander la correction ou la suppression de vos données.</p>
-    <p class="muted">Texte provisoire à faire relire au regard du droit burkinabè avant diffusion.</p>`;
+    <p>Hébergeurs : Supabase (données) et GitHub (site). Vous pouvez demander la correction ou la suppression de vos données.</p>`;
   const conditions = () => modal(`<h3>Conditions d’utilisation et confidentialité</h3>${TEXTE_CONDITIONS}<button class="btn full" data-close>J’ai compris</button>`);
   function authScreen(mode = 'login') {
     const adminDevice = store.get('crdc_admin') || location.search.includes('admin');
@@ -462,9 +480,9 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
         : `<form id="reg"><h2 style="margin-top:0">Inscription</h2>
         <input name="site" tabindex="-1" autocomplete="off" aria-hidden="true" class="piege">
         <label>Nom</label><input name="nom" required><label>Prénom</label><input name="prenom" required>
-        <label>Téléphone (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 ]{8,11}">
-        <label>Ville</label><input name="ville" required><label>Sexe (facultatif)</label><select name="sexe"><option value="">—</option><option>F</option><option>M</option></select>
-        <label>Concours préparé</label><input name="concours" required>${pwd('new', 'Mot de passe (8 caractères minimum)')}${pwd('confirm', 'Confirmation')}${seePwd}
+        <label>Téléphone (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 ]{8,11}" placeholder="70 00 00 00">
+        <label>Ville</label><input name="ville" required>${sugg('ville', VILLES)}<label>Sexe (facultatif)</label><select name="sexe"><option value="">—</option><option value="F">Femme</option><option value="M">Homme</option></select>
+        <label>Concours préparé</label><input name="concours" required>${sugg('concours', CONCOURS)}${pwd('new', 'Mot de passe (8 caractères minimum)')}${pwd('confirm', 'Confirmer le mot de passe')}${seePwd}
         <label><input type="checkbox" name="conditions" required>J’accepte les <a href="#" id="cond">conditions</a></label>
         <button class="btn gold full">Envoyer ma demande</button></form><button class="btn ghost full" id="go" style="margin-top:10px">J’ai déjà un compte</button>`}
       </div></div>`;
@@ -535,15 +553,15 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     if (can('tableau')) {
       const t = await API.rpc('tableau_de_bord');
       const K = [['apprenants', 'Apprenants', 'gestion'], ['actifs', 'Actifs', 'gestion', 'actif'], ['bloques', 'Bloqués', 'gestion', 'bloque'], ['attentes', 'En attente', 'gestion', 'en_attente'], ['accompagnants', 'Accompagnants', 'gestion'], ['sujets', 'Sujets créés', 'sujets'], ['publies', 'Publiés', 'sujets'], ['depublies', 'Dépubliés', 'sujets'], ['questions', 'Questions', 'sujets'], ['essais', 'Essais', 'resultats'], ['non_lues', 'Non lues', 'accueil']];
-      kpis = `<h2>Tableau de bord</h2><div class="grid">${K.map(([k, l, v, f]) => `<button class="kpi" data-k="${v}|${f || ''}"><b>${t[k]}</b><span>${l}</span></button>`).join('')}</div>
+      kpis = `<h2>Tableau de bord</h2><div class="grid trois">${K.map(([k, l, v, f]) => `<button class="kpi" data-k="${v}|${f || ''}"><b>${t[k]}</b><span>${l}</span></button>`).join('')}</div>
       <details class="card"><summary><b>Dernières opérations</b></summary>${t.journal.map(j => `<p class="muted">${date(j.created_at)} · ${esc(j.auteur)} · ${esc(j.action)} ${esc(j.detail)}</p>`).join('') || '<p class="muted">Aucune opération.</p>'}</details>`;
     }
     const s = streak(mine);
-    shell(`<div class="card hero"><h1>Bonjour ${esc(me.prenom)} 👋</h1><p>${me.role === 'apprenant' ? (s ? `🔥 ${s} jour${s > 1 ? 's' : ''} d’entraînement d’affilée. Continuez !` : 'Un sujet aujourd’hui, et la série commence ⭐') : 'Former • Réviser • Réussir'}</p></div>
+    const carte = n => `<div class="card" style="${n.read ? 'opacity:.65' : 'border-left:5px solid var(--gold)'}">${esc(n.message)}<div class="muted">${date(n.created_at)}</div></div>`;
+    shell(`<div class="card hero"><h1>Bonjour ${esc(me.prenom)} 👋</h1><p>${me.role === 'apprenant' ? (s ? `🔥 ${s} jour${s > 1 ? 's' : ''} d’entraînement d’affilée. Continuez !` : 'Un sujet aujourd’hui, et la série commence ⭐') : 'Voici l’activité de votre centre.'}</p></div>
       ${me.role === 'apprenant' ? `<div class="grid"><div class="kpi"><b>${mine.length}</b><span>Essais terminés</span></div><div class="kpi"><b>${pc.length ? F(pc.reduce((a, b) => a + b, 0) / pc.length) : '–'}</b><span>Moyenne /20</span></div><div class="kpi"><b>${pc.length ? F(Math.max(...pc)) : '–'}</b><span>Meilleure /20</span></div></div>` : ''}
       ${defi && me.role === 'apprenant' ? `<div class="card" style="border:2px solid var(--gold)"><span class="tag warn">⭐ Défi du jour</span><h3>${esc(defi.titre)}</h3><p class="muted">${defi.nb} questions${defi.duree_min ? ' · ' + defi.duree_min + ' min' : ''}</p><button class="btn gold full" data-play="${defi.id}">Relever le défi</button></div>` : ''}
-      ${kpis}<h2>Notifications</h2>${notifs.length ? `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" id="read">Tout marquer lu</button><button class="btn sm ghost" id="clear">Supprimer les lues</button></div>` : ''}
-      ${notifs.map(n => `<div class="card" style="${n.read ? 'opacity:.65' : 'border-left:5px solid var(--gold)'}">${esc(n.message)}<div class="muted">${date(n.created_at)}</div></div>`).join('') || '<p class="muted">Aucune notification pour le moment.</p>'}`);
+      ${notifs.length || !kpis ? `<h2>Notifications</h2>${notifs.length ? `<div class="row" style="margin-bottom:8px"><button class="btn sm ghost" id="read">Tout marquer lu</button><button class="btn sm ghost" id="clear">Supprimer les lues</button></div>` : ''}${notifs.slice(0, 3).map(carte).join('') || '<p class="muted">Aucune notification pour le moment.</p>'}${notifs.length > 3 ? `<details class="suite"><summary>Voir les ${notifs.length - 3} autres</summary>${notifs.slice(3).map(carte).join('')}</details>` : ''}` : ''}${kpis}`);
     $$('[data-play]').forEach(b => b.onclick = () => go('essai', b.dataset.play));
     $$('[data-k]').forEach(b => b.onclick = () => { const [v, f] = b.dataset.k.split('|'); go(v, f); });
     if ($('#read')) { $('#read').onclick = async () => { await API.rpc('notifs_lues'); go('accueil'); }; $('#clear').onclick = async () => { if (await ask('Supprimer les notifications lues ?', 'Supprimer')) { await API.rpc('notifs_supprimer_lues'); go('accueil'); } }; }
@@ -570,7 +588,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       $('#list').innerHTML = l.map(s => `<div class="card sujet"><div class="tete"><div class="num">${s.numero ? 'N° ' + esc(s.numero) : '📘'}</div><div class="grow"><h3>${esc(s.titre)}</h3>${chip(s)}</div></div>
         <p class="muted">${[s.matiere, s.niveau, s.concours, s.annee].filter(Boolean).map(esc).join(' · ')}${[s.matiere, s.niveau, s.concours, s.annee].some(Boolean) ? '<br>' : ''}${s.nb} questions · ${s.duree_min ? s.duree_min + ' min' : 'sans chronomètre'} · sur ${F(s.bareme)}</p>
         <div class="row actions">${s.statut === 'publie' ? `<button class="btn ${s.en_cours ? 'green' : ''}" data-a="play" data-id="${s.id}">${s.en_cours ? 'Reprendre' : 'Commencer'}</button>` : ''}
-        ${editor() ? `${can('modifier') ? `<button class="btn soft" data-a="edit" data-id="${s.id}">Modifier</button>` : ''}${can('creer') ? `<button class="btn soft" data-a="dup" data-id="${s.id}">Dupliquer</button>` : ''}${!(can('creer') || can('modifier')) ? '' : s.statut === 'publie' ? `<button class="btn soft" data-a="depublier" data-id="${s.id}">Dépublier</button>` : `<button class="btn soft" data-a="publier" data-id="${s.id}">Publier maintenant</button>${s.statut === 'planifie' ? '' : `<button class="btn soft" data-a="plan" data-id="${s.id}">Planifier</button>`}`}${can('supprimer_sujets') ? `<button class="btn danger" data-a="del" data-id="${s.id}">Supprimer</button>` : ''}` : ''}</div></div>`).join('') || '<p class="muted">Aucun sujet ne correspond.</p>';
+        ${editor() ? `${can('modifier') ? `<button class="btn soft" data-a="edit" data-id="${s.id}">Modifier</button>` : ''}${can('creer') || can('modifier') || can('supprimer_sujets') ? `<details class="gerer"><summary class="btn soft">Gérer ▾</summary><div class="row">${can('creer') ? `<button class="btn soft" data-a="dup" data-id="${s.id}">Dupliquer</button>` : ''}${!(can('creer') || can('modifier')) ? '' : s.statut === 'publie' ? `<button class="btn soft" data-a="depublier" data-id="${s.id}">Dépublier</button>` : `<button class="btn soft" data-a="publier" data-id="${s.id}">Publier maintenant</button>${s.statut === 'planifie' ? '' : `<button class="btn soft" data-a="plan" data-id="${s.id}">Planifier</button>`}`}${can('supprimer_sujets') ? `<button class="btn danger" data-a="del" data-id="${s.id}">Supprimer</button>` : ''}</div></details>` : ''}` : ''}</div></div>`).join('') || '<p class="muted">Aucun sujet ne correspond.</p>';
     };
     draw();
     $('#search').oninput = draw; $$('select').forEach(s => s.onchange = draw);
@@ -594,9 +612,10 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   };
 
   VIEWS.editeur = async id => {
-    const s = id ? await API.rpc('sujet_lire', { sid: id }) : { partiel: false, questions: [] };
+    const s = id ? await API.rpc('sujet_lire', { sid: id }) : { partiel: false, questions: [], annee: new Date().getFullYear() };
+    const autres = await API.rpc('sujets_liste').catch(() => []);
     const media = {}, f = (k, l, t = 'text') => `<div><label>${l}</label><input name="${k}" type="${t}" value="${esc(s[k])}"></div>`;
-    shell(`<h2>${id ? 'Modifier le sujet' : 'Nouveau sujet'}</h2><form id="ed" class="card"><div class="row"><label class="btn sm">⬆ Importer HTML<input type="file" hidden data-imp="html" accept=".html,.htm"></label><label class="btn sm">⬆ Importer PDF<input type="file" hidden data-imp="pdf" accept=".pdf"></label></div><div class="grid">${f('numero', 'Numéro (facultatif)')}${f('titre', 'Titre (facultatif)')}<div><label>Niveau</label><select name="niveau">${[...new Set(['', 'BEPC', 'BAC', 'Licence', 'Professionnel', s.niveau || ''])].map(v => `<option value="${esc(v)}" ${v === (s.niveau || '') ? 'selected' : ''}>${esc(v) || '— Choisir —'}</option>`).join('')}</select></div>${f('concours', 'Concours')}${f('matiere', 'Matière')}${f('annee', 'Année', 'number')}${f('duree_min', 'Durée (minutes)', 'number')}<div><label>Barème</label><input name="bareme" type="number" min="1" step="any" value="${s.bareme != null && +s.bareme !== s.questions.length ? +s.bareme : ''}" placeholder="Auto : 1 pt/question"></div></div>
+    shell(`<h2>${id ? 'Modifier le sujet' : 'Nouveau sujet'}</h2><form id="ed" class="card"><div class="row"><label class="btn sm">⬆ Importer HTML<input type="file" hidden data-imp="html" accept=".html,.htm"></label><label class="btn sm">⬆ Importer PDF<input type="file" hidden data-imp="pdf" accept=".pdf"></label></div><div class="grid"><div class="large"><label>Titre (facultatif)</label><input name="titre" value="${esc(s.titre)}"></div>${f('numero', 'Numéro (facultatif)')}<div><label>Niveau</label><select name="niveau">${[...new Set(['', 'BEPC', 'BAC', 'Licence', 'Professionnel', s.niveau || ''])].map(v => `<option value="${esc(v)}" ${v === (s.niveau || '') ? 'selected' : ''}>${esc(v) || '— Choisir —'}</option>`).join('')}</select></div>${f('annee', 'Année', 'number')}<div class="large"><label>Concours</label><input name="concours" value="${esc(s.concours)}">${sugg('concours', [...autres.map(x => x.concours), ...CONCOURS])}</div><div class="large"><label>Matière</label><input name="matiere" value="${esc(s.matiere)}">${sugg('matiere', autres.map(x => x.matiere))}</div><div><label>Durée (minutes)</label><input name="duree_min" type="number" value="${esc(s.duree_min)}" placeholder="Sans chrono"></div><div><label>Barème</label><input name="bareme" type="number" min="1" step="any" value="${s.bareme != null && +s.bareme !== s.questions.length ? +s.bareme : ''}" placeholder="Auto : 1 pt/question"></div></div>
       <label><input type="checkbox" name="partiel" ${s.partiel ? 'checked' : ''}>Notation partielle</label>
       <label>Questions</label><p class="muted">Une ligne vide entre les questions. 1re ligne : énoncé. Puis les propositions ; <b>*</b> devant chaque bonne réponse ; <b>=</b> devant l’explication.</p>
       <textarea id="txt" rows="14" placeholder="Quelle est la capitale du Burkina Faso ?&#10;Bobo-Dioulasso&#10;*Ouagadougou&#10;=Capitale politique."></textarea>
@@ -615,6 +634,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       $('#check').innerHTML = `<b>${q.length} question(s)</b>${bad.length ? ` · <span class="tag bad">À corriger : n° ${bad.join(', ')}</span>` : q.length ? ' <span class="tag ok">Format correct</span>' : ''}`;
       $('#prev').innerHTML = q.length ? `<details><summary>Aperçu</summary>${q.map((x, i) => `<div class="cq">${i + 1}. ${esc(x.enonce)}${x.media ? ' 📎' : ''}</div>${x.options.map((o, j) => `<div class="ca ${x.correct.includes(j) ? 'good' : ''}">${esc(o)}</div>`).join('')}`).join('')}</details>` : '';
     };
+    $$('#ed input[name]').forEach(filtrer);
     check(); ta.oninput = check;
     $('#cancel').onclick = () => go('sujets');
     $$('[data-m]').forEach(inp => inp.onchange = async () => {
@@ -748,7 +768,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   VIEWS.resultats = async () => {
     const all = await API.rpc('resultats'), seeAll = can('resultats');
     const uniq = k => [...new Set(all.map(r => r[k]).filter(Boolean))].sort();
-    shell(`<h2>Résultats</h2><div class="grid noprint"><select id="mat"><option value="">Toutes les matières</option>${uniq('matiere').map(v => `<option>${esc(v)}</option>`).join('')}</select><select id="per"><option value="0">Toute la période</option><option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option></select>${seeAll ? `<select id="who"><option value="">Tous les apprenants</option>${uniq('apprenant').map(v => `<option>${esc(v)}</option>`).join('')}</select>` : ''}</div><div id="out"></div>`);
+    shell(`<h2>Résultats</h2><div class="grid une noprint"><select id="mat"><option value="">Toutes les matières</option>${uniq('matiere').map(v => `<option>${esc(v)}</option>`).join('')}</select><select id="per"><option value="0">Toute la période</option><option value="7">7 jours</option><option value="30">30 jours</option><option value="90">90 jours</option></select>${seeAll ? `<select id="who"><option value="">Tous les apprenants</option>${uniq('apprenant').map(v => `<option>${esc(v)}</option>`).join('')}</select>` : ''}</div><div id="out"></div>`);
     const draw = () => {
       const m = $('#mat').value, d = +$('#per').value, w = $('#who')?.value;
       const l = all.filter(r => (!m || r.matiere === m) && (!d || Date.now() - new Date(r.submitted_at) < d * 864e5) && (!w || r.apprenant === w));
@@ -881,15 +901,17 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     let photo = ''; if (me.photo_path) { try { photo = await API.url('photos', me.photo_path); } catch (e) {} }
     const mine = (await API.rpc('resultats')).filter(r => r.user_id === me.id), s = streak(mine);
     const f = (k, l) => `<label>${l}</label><input name="${k}" value="${esc(me[k])}">`;
+    let connus = []; try { connus = (await API.rpc('sujets_liste')).map(x => x.concours); } catch (e) {}
     const bloc = (titre, corps) => `<details class="card acc"><summary>${titre}</summary>${corps}</details>`;
     const admin = me.role === 'admin';
     shell(`<div class="card hero profil">${photo ? `<img class="avatar big" src="${esc(photo)}" alt="Ma photo">` : `<div class="avatar big">${esc(me.prenom[0])}${esc(me.nom[0])}</div>`}<h1>${esc(me.prenom)} ${esc(me.nom)}</h1><p>${[ROLES[me.role], me.phone, me.ville].filter(Boolean).map(esc).join(' · ')}</p>${me.concours ? `<p>🎯 ${esc(me.concours)}</p>` : ''}<p>🔥 ${s} jour(s) d’affilée · ${mine.length} essai(s)</p></div>
       ${admin ? bloc('📧 E-mail de récupération', `<label>E-mail de connexion et de récupération</label><input type="email" value="${esc(me.email)}" readonly>`) : bloc('📧 Adresse e-mail', `<form id="mail"><label>Adresse e-mail (facultatif)</label><input type="email" name="email" value="${esc(me.email)}" placeholder="exemple@gmail.com" autocomplete="email" maxlength="120"><button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>`)}
       ${bloc('📷 Ma photo', '<label class="btn full" style="margin-top:14px;text-align:center">Choisir une photo<input type="file" accept="image/*" hidden id="photo"></label>')}
-      ${bloc('✏️ Mes informations', `<form id="info">${f('nom', 'Nom')}${f('prenom', 'Prénom')}${f('ville', 'Ville')}${f('concours', 'Concours préparé')}<button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>${admin ? '<form id="tel"><label>Nouveau numéro de connexion (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 +]{8,15}"><button class="btn full" style="margin-top:12px">Changer le numéro</button></form>' : ''}`)}
-      ${bloc('🔒 Mot de passe', `<form id="pw">${pwd('new', 'Nouveau mot de passe')}${pwd('confirm', 'Confirmation')}${seePwd}<button class="btn full">Changer</button></form>`)}
+      ${bloc('✏️ Mes informations', `<form id="info">${f('nom', 'Nom')}${f('prenom', 'Prénom')}${f('ville', 'Ville')}${sugg('ville', VILLES)}${f('concours', 'Concours préparé')}${sugg('concours', [...connus, ...CONCOURS])}<button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>${admin ? '<form id="tel"><label>Nouveau numéro de connexion (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 +]{8,15}"><button class="btn full" style="margin-top:12px">Changer le numéro</button></form>' : ''}`)}
+      ${bloc('🔒 Mot de passe', `<form id="pw">${pwd('new', 'Nouveau mot de passe')}${pwd('confirm', 'Confirmer le mot de passe')}${seePwd}<button class="btn full">Changer</button></form>`)}
       ${bloc('Conditions d’utilisation et confidentialité', TEXTE_CONDITIONS)}
       <button class="btn ghost full" id="theme" style="margin-bottom:10px">🌓 Mode sombre / clair</button><button class="btn full big" id="out">Se déconnecter</button>`);
+    $$('#info input').forEach(filtrer);
     $('#photo').onchange = e => run(async () => { const file = await resize(e.target.files[0], 512, true); const path = await API.upload('photos', file, 'photo.jpg'); await API.rpc('maj_profil', { p: { photo_path: path } }); go('profil'); }, 'Photo mise à jour');
     if ($('#mail')) $('#mail').onsubmit = async e => { e.preventDefault(); if (await run(() => API.rpc('maj_profil', { p: data(e.target) }), 'E-mail enregistré')) go('profil'); };
     $('#info').onsubmit = async e => { e.preventDefault(); if (await run(() => API.rpc('maj_profil', { p: data(e.target) }), 'Profil enregistré')) go('profil'); };
