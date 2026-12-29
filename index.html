@@ -602,9 +602,13 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       <textarea id="txt" rows="14" placeholder="Quelle est la capitale du Burkina Faso ?&#10;Bobo-Dioulasso&#10;*Ouagadougou&#10;=Capitale politique."></textarea>
       <div class="row" style="margin-top:8px"><label class="btn sm ghost">📎 Média question<input type="file" hidden data-m="@" accept="image/*,audio/*,video/mp4,video/webm"></label><label class="btn sm ghost">📎 Média correction<input type="file" hidden data-m="=@" accept="image/*,audio/*,video/mp4,video/webm"></label></div>
       <p id="envoi" role="status" hidden></p><p id="check" class="muted"></p><div id="prev"></div>
-      <div class="row"><button type="button" class="btn ghost" id="cancel">Annuler</button><button class="btn gold grow" id="save">Enregistrer</button></div></form>`);
+      ${s.statut === 'publie' ? '<p class="muted">Ce sujet est publié : il le reste après l’enregistrement.</p><button class="btn gold full big" id="save">Enregistrer les modifications</button>' : `${s.statut === 'planifie' && s.publish_at ? `<p class="muted">Publication prévue le ${date(s.publish_at)}.</p>` : ''}
+        <button class="btn full" id="save">${s.statut === 'planifie' ? 'Enregistrer (garder la date prévue)' : 'Enregistrer en brouillon'}</button>
+        <button type="button" class="btn gold full" data-etape="publier" style="margin-top:8px">Publier maintenant</button>
+        <button type="button" class="btn ghost full" data-etape="planifier" style="margin-top:8px">📅 ${s.statut === 'planifie' ? 'Changer la date de publication' : 'Planifier à une autre date'}</button>`}
+      <button type="button" class="btn ghost full" id="cancel" style="margin-top:8px">Annuler</button></form>`);
     let envois = 0;
-    const suivi = n => { envois += n; const b = $('#save'), p = $('#envoi'); if (!b) return; b.disabled = envois > 0; b.textContent = envois ? 'Patientez…' : 'Enregistrer'; p.hidden = !envois; p.innerHTML = '<span class="tag warn">⏳ Envoi du fichier en cours. Une vidéo peut prendre une à deux minutes. Ne quittez pas cette page.</span>'; };
+    const suivi = n => { envois += n; const p = $('#envoi'); if (!p) return; $$('#save,[data-etape]').forEach(b => b.disabled = envois > 0); p.hidden = !envois; p.innerHTML = '<span class="tag warn">⏳ Envoi du fichier en cours. Une vidéo peut prendre une à deux minutes. Ne quittez pas cette page.</span>'; };
     const ta = $('#txt'); ta.value = IMPORT.toText(s.questions, media);
     const check = () => {
       const q = IMPORT.fromText(ta.value, media), bad = q.map((x, i) => x.options.length < 2 || !x.correct.length ? i + 1 : 0).filter(Boolean);
@@ -633,10 +637,28 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       const none = q.filter(x => !x.correct.length).length;
       toast(`${q.length} question(s) importée(s)${none ? `, ${none} sans réponse détectée` : ''}. Vérifiez avant d’enregistrer.`, !!none);
     }));
-    $('#ed').onsubmit = async e => {
-      e.preventDefault(); if (envois) return toast('Attendez la fin de l’envoi du fichier', true); const p = data(e.target); p.partiel = !!p.partiel; p.questions = IMPORT.fromText(ta.value, media); if (id) p.id = id;
-      if (await run(() => API.rpc('sujet_enregistrer', { p }), 'Sujet enregistré')) go('sujets');
+    let sid = id;
+    // Enregistre puis applique l'état choisi. Sans étape : brouillon pour un nouveau sujet, état inchangé sinon.
+    const enregistrer = async (etape, quand) => {
+      if (envois) return toast('Attendez la fin de l’envoi du fichier', true);
+      const p = data($('#ed')); p.partiel = !!p.partiel; p.questions = IMPORT.fromText(ta.value, media); if (sid) p.id = sid;
+      const r = await run(() => API.rpc('sujet_enregistrer', { p }));
+      if (!r) return;
+      sid = r; // si la suite échoue, un nouvel essai ne crée pas de doublon
+      if (etape && !(await run(() => API.rpc('sujet_etat', { sid, action: etape, quand })))) return toast('Sujet enregistré, mais non ' + (etape === 'publier' ? 'publié' : 'planifié') + '. Réessayez.', true);
+      toast(etape === 'publier' ? 'Sujet publié' : etape === 'planifier' ? 'Publication planifiée le ' + date(quand) : 'Sujet enregistré');
+      go('sujets');
     };
+    // un seul envoi à la fois : les boutons sont bloqués pendant l'enregistrement
+    let occupe = false;
+    const lancer = async (etape, quand) => { if (occupe) return; occupe = true; try { await enregistrer(etape, quand); } finally { occupe = false; } };
+    $('#ed').onsubmit = e => { e.preventDefault(); lancer(); };
+    $$('[data-etape]').forEach(b => b.onclick = () => {
+      if (!$('#ed').reportValidity()) return;
+      if (b.dataset.etape === 'publier') return lancer('publier');
+      const m = modal(`<h3>Planifier la publication</h3><label>Date et heure</label><input type="datetime-local" id="when"><p class="muted">Les apprenants verront le sujet et seront prévenus à ce moment-là.</p><div class="row" style="margin-top:12px"><button class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow" id="ok">Planifier</button></div>`);
+      $('#ok', m).onclick = () => { const v = $('#when', m).value; if (!v || new Date(v) <= new Date()) return toast('Choisissez une date et une heure à venir', true); m.remove(); lancer('planifier', new Date(v).toISOString()); };
+    });
   };
   function resize(file, max, square) {
     return new Promise(res => {
