@@ -394,7 +394,13 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   const F = v => v == null ? '–' : (+v).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
   const date = d => new Date(d).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
   const can = p => me.role === 'admin' || (me.permissions || []).includes(p);
-  const editor = () => can('creer') || can('modifier');
+  const editor = () => can('creer') || can('modifier') || can('supprimer_sujets');
+  // Droits que l'administrateur peut cocher un par un (⚠️ : droits sensibles)
+  const DROITS = [['Sujets', [['creer', 'Créer des sujets'], ['modifier', 'Modifier les sujets'], ['supprimer_sujets', '⚠️ Supprimer des sujets']]],
+    ['Résultats', [['resultats', 'Voir les résultats de tous'], ['supprimer_resultats', '⚠️ Supprimer des résultats'], ['signalements', 'Traiter les questions signalées']]],
+    ['Comptes', [['valider', 'Valider les inscriptions'], ['creer_comptes', 'Créer des comptes'], ['comptes', 'Bloquer, suspendre, réactiver'], ['mdp', '⚠️ Changer les mots de passe'], ['supprimer_comptes', '⚠️ Supprimer des comptes']]],
+    ['Administration', [['annonces', 'Envoyer des annonces'], ['tableau', 'Voir le tableau de bord'], ['sauvegarde', '⚠️ Télécharger la sauvegarde'], ['autorisations', '⚠️ Donner des autorisations']]]];
+  const ongletsGestion = () => [['traiter', '📥 À traiter', ['valider', 'signalements']], ['comptes', '👥 Comptes', ['creer_comptes', 'comptes', 'mdp', 'supprimer_comptes', 'autorisations']], ['communication', '📣 Communication', ['annonces']], ['reglages', '⚙️ Réglages', ['sauvegarde']]].filter(o => o[2].some(can));
 
   function toast(m, err) { const t = $('#toast'); t.innerHTML = `<div class="${err ? 'err' : ''}" role="status">${esc(m)}</div>`; clearTimeout(t._h); t._h = setTimeout(() => t.innerHTML = '', 4000); }
   async function run(fn, ok) { try { const r = await fn(); if (ok) toast(ok); return r === undefined ? true : r; } catch (e) { toast(e.message || 'Erreur', true); return false; } }
@@ -492,7 +498,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
 
   // ---------- Ossature ----------
   function shell(body) {
-    const tabs = [['accueil', '🏠', 'Accueil'], ['sujets', '📘', 'Sujets'], ['resultats', '📈', 'Résultats'], ...(me.role === 'admin' ? [['gestion', '👥', 'Gestion']] : can('valider') ? [['gestion', '✅', 'Validations']] : []), ['profil', '👤', 'Profil']];
+    const tabs = [['accueil', '🏠', 'Accueil'], ['sujets', '📘', 'Sujets'], ['resultats', '📈', 'Résultats'], ...(ongletsGestion().length ? [['gestion', '👥', 'Gestion']] : []), ['profil', '👤', 'Profil']];
     root.innerHTML = `<header><img class="em" src="${IMG.embleme}" alt=""><div class="brand"><b>Cadre de Recherche et Développement des Compétences</b><small>Former • Réviser • Réussir</small></div>${API.demo ? '<span class="tag warn">Démo</span>' : ''}</header><main>${body}</main>
       <nav>${tabs.map(([k, i, l]) => `<a href="#" data-tab="${k}" class="${view === k ? 'on' : ''}"><i>${i}</i>${l}${k === 'accueil' && me.non_lues ? `<span class="pill">${me.non_lues}</span>` : ''}</a>`).join('')}</nav>`;
     $$('[data-tab]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.tab); });
@@ -526,7 +532,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     const mine = res.filter(r => r.user_id === me.id), pc = mine.map(r => r.score / r.bareme * 20);
     const pubs = sujets.filter(s => s.statut === 'publie'), defi = pubs.length ? pubs[Math.floor(Date.now() / 864e5) % pubs.length] : null;
     let kpis = '';
-    if (me.role === 'admin') {
+    if (can('tableau')) {
       const t = await API.rpc('tableau_de_bord');
       const K = [['apprenants', 'Apprenants', 'gestion'], ['actifs', 'Actifs', 'gestion', 'actif'], ['bloques', 'Bloqués', 'gestion', 'bloque'], ['attentes', 'En attente', 'gestion', 'en_attente'], ['accompagnants', 'Accompagnants', 'gestion'], ['sujets', 'Sujets créés', 'sujets'], ['publies', 'Publiés', 'sujets'], ['depublies', 'Dépubliés', 'sujets'], ['questions', 'Questions', 'sujets'], ['essais', 'Essais', 'resultats'], ['non_lues', 'Non lues', 'accueil']];
       kpis = `<h2>Tableau de bord</h2><div class="grid">${K.map(([k, l, v, f]) => `<button class="kpi" data-k="${v}|${f || ''}"><b>${t[k]}</b><span>${l}</span></button>`).join('')}</div>
@@ -564,7 +570,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       $('#list').innerHTML = l.map(s => `<div class="card sujet"><div class="tete"><div class="num">${s.numero ? 'N° ' + esc(s.numero) : '📘'}</div><div class="grow"><h3>${esc(s.titre)}</h3>${chip(s)}</div></div>
         <p class="muted">${[s.matiere, s.niveau, s.concours, s.annee].filter(Boolean).map(esc).join(' · ')}${[s.matiere, s.niveau, s.concours, s.annee].some(Boolean) ? '<br>' : ''}${s.nb} questions · ${s.duree_min ? s.duree_min + ' min' : 'sans chronomètre'} · sur ${F(s.bareme)}</p>
         <div class="row actions">${s.statut === 'publie' ? `<button class="btn ${s.en_cours ? 'green' : ''}" data-a="play" data-id="${s.id}">${s.en_cours ? 'Reprendre' : 'Commencer'}</button>` : ''}
-        ${editor() ? `${can('modifier') ? `<button class="btn soft" data-a="edit" data-id="${s.id}">Modifier</button>` : ''}${can('creer') ? `<button class="btn soft" data-a="dup" data-id="${s.id}">Dupliquer</button>` : ''}${s.statut === 'publie' ? `<button class="btn soft" data-a="depublier" data-id="${s.id}">Dépublier</button>` : `<button class="btn soft" data-a="publier" data-id="${s.id}">Publier maintenant</button>${s.statut === 'planifie' ? '' : `<button class="btn soft" data-a="plan" data-id="${s.id}">Planifier</button>`}`}${me.role === 'admin' ? `<button class="btn danger" data-a="del" data-id="${s.id}">Supprimer</button>` : ''}` : ''}</div></div>`).join('') || '<p class="muted">Aucun sujet ne correspond.</p>';
+        ${editor() ? `${can('modifier') ? `<button class="btn soft" data-a="edit" data-id="${s.id}">Modifier</button>` : ''}${can('creer') ? `<button class="btn soft" data-a="dup" data-id="${s.id}">Dupliquer</button>` : ''}${!(can('creer') || can('modifier')) ? '' : s.statut === 'publie' ? `<button class="btn soft" data-a="depublier" data-id="${s.id}">Dépublier</button>` : `<button class="btn soft" data-a="publier" data-id="${s.id}">Publier maintenant</button>${s.statut === 'planifie' ? '' : `<button class="btn soft" data-a="plan" data-id="${s.id}">Planifier</button>`}`}${can('supprimer_sujets') ? `<button class="btn danger" data-a="del" data-id="${s.id}">Supprimer</button>` : ''}` : ''}</div></div>`).join('') || '<p class="muted">Aucun sujet ne correspond.</p>';
     };
     draw();
     $('#search').oninput = draw; $$('select').forEach(s => s.onchange = draw);
@@ -732,7 +738,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
         <div class="card"><h3>Progression (10 derniers essais)</h3><svg class="spark" viewBox="0 0 300 90" role="img" aria-label="Notes sur 20 : ${last.map(v => F(v)).join(', ')}"><line x1="0" x2="300" y1="45" y2="45" stroke="var(--line)" stroke-dasharray="4"/><polyline fill="none" stroke="var(--blue)" stroke-width="3" points="${pts.join(' ')}"/>${pts.map(p => `<circle cx="${p.split(',')[0]}" cy="${p.split(',')[1]}" r="5" fill="#f2b90f"/>`).join('')}</svg></div>
         <div class="card"><h3>Par matière</h3>${Object.entries(by).map(([k, v]) => `<p style="margin:8px 0 4px">${esc(k)} <b>${F(avg(v))}/20</b></p><div class="bar"><i style="width:${avg(v) * 5}%"></i></div>`).join('')}</div>
         <div class="row noprint" style="margin-bottom:10px"><button class="btn sm ghost" id="csv">Export Excel (CSV)</button><button class="btn sm ghost" id="pdf">Export PDF</button></div>
-        ${l.map(r => `<div class="card row"><div class="grow"><h3>${esc(r.titre)}</h3><div class="muted">${seeAll ? esc(r.apprenant) + ' · ' : ''}${date(r.submitted_at)}</div></div><b>${F(r.score)}/${F(r.bareme)}</b><button class="btn sm ghost noprint" data-see="${r.id}">Voir</button>${me.role === 'admin' ? `<button class="btn sm red noprint" data-rm="${r.id}" aria-label="Supprimer">✕</button>` : ''}</div>`).join('')}`;
+        ${l.map(r => `<div class="card row"><div class="grow"><h3>${esc(r.titre)}</h3><div class="muted">${seeAll ? esc(r.apprenant) + ' · ' : ''}${date(r.submitted_at)}</div></div><b>${F(r.score)}/${F(r.bareme)}</b><button class="btn sm ghost noprint" data-see="${r.id}">Voir</button>${can('resultats') && can('supprimer_resultats') ? `<button class="btn sm red noprint" data-rm="${r.id}" aria-label="Supprimer">✕</button>` : ''}</div>`).join('')}`;
       if ($('#csv')) {
         const cell = v => `"${String(v ?? '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
         $('#csv').onclick = () => download('resultats_crdc.csv', '\ufeff' + [['Date', 'Apprenant', 'Sujet', 'Matière', 'Note', 'Barème'], ...l.map(r => [date(r.submitted_at), r.apprenant, r.titre, r.matiere, F(r.score), F(r.bareme)])].map(x => x.map(cell).join(';')).join('\r\n'), 'text/csv');
@@ -776,25 +782,20 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       };
     });
   }
-  async function validations() {
-    const list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' });
-    shell(`<h2 class="titre">Demandes en attente</h2><p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>${demandes(list)}`);
-    repondre();
-  }
   let onglet = 'traiter', recherche = '';
   VIEWS.gestion = async preset => {
-    if (me.role !== 'admin') return validations();
+    const TABS = ongletsGestion();
     if (preset === 'en_attente') onglet = 'traiter';
     else if (preset !== undefined) { onglet = 'comptes'; recherche = ST[preset] || ''; }
-    const TABS = [['traiter', '📥 À traiter'], ['comptes', '👥 Comptes'], ['communication', '📣 Communication'], ['reglages', '⚙️ Réglages']];
+    if (!TABS.some(o => o[0] === onglet)) { if (!TABS.length || preset !== undefined) return shell('<p class="muted">Vous n’avez pas l’autorisation d’ouvrir cette page.</p>'); onglet = TABS[0][0]; }
     const page = corps => {
       shell(`<div class="onglets">${TABS.map(([k, l]) => `<button type="button" data-ong="${k}" class="${onglet === k ? 'on' : ''}">${l}</button>`).join('')}</div>${corps}`);
       $$('[data-ong]').forEach(b => b.onclick = () => { onglet = b.dataset.ong; recherche = ''; go('gestion'); });
     };
     if (onglet === 'traiter') {
-      const list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' });
-      const signales = await API.rpc('signalements_liste');
-      page(`<h2 class="titre">Demandes en attente</h2>${list.length ? '<p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>' : ''}${demandes(list)}<h2 class="titre">Questions signalées</h2>${questionsSignalees(signales)}`);
+      const list = can('valider') ? await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' }) : [];
+      const signales = can('signalements') ? await API.rpc('signalements_liste') : [];
+      page(`${can('valider') ? `<h2 class="titre">Demandes en attente</h2>${list.length ? '<p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>' : ''}${demandes(list)}` : ''}${can('signalements') ? `<h2 class="titre">Questions signalées</h2>${questionsSignalees(signales)}` : ''}`);
       repondre();
       return traiterSignalements(signales);
     }
@@ -808,7 +809,7 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       $('#bk').onclick = () => run(async () => download('sauvegarde_crdc.json', JSON.stringify(await API.rpc('sauvegarde'), null, 1), 'application/json'), 'Sauvegarde prête');
       return;
     }
-    page(`<details class="card acc"><summary>Créer un compte</summary><form id="add"><label>Nom</label><input name="nom" required><label>Prénom</label><input name="prenom" required><label>Téléphone</label><input name="phone" required inputmode="numeric"><label>Ville</label><input name="ville"><label>Concours</label><input name="concours">${pwd('new', 'Mot de passe provisoire')}${seePwd}<button class="btn gold full">Créer le compte activé</button></form></details>
+    page(`<details class="card acc" ${can('creer_comptes') ? '' : 'hidden'}><summary>Créer un compte</summary><form id="add"><label>Nom</label><input name="nom" required><label>Prénom</label><input name="prenom" required><label>Téléphone</label><input name="phone" required inputmode="numeric"><label>Ville</label><input name="ville"><label>Concours</label><input name="concours">${pwd('new', 'Mot de passe provisoire')}${seePwd}<button class="btn gold full">Créer le compte activé</button></form></details>
       <h2 class="titre">Comptes</h2><input id="q" placeholder="Nom, numéro, bloqué, suspendu…" value="${esc(recherche)}"><div id="list" style="margin-top:12px"></div>`);
     let list = [], photos = {};
     const draw = () => {
@@ -817,8 +818,13 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       const l = list.filter(u => sansAccent(`${u.prenom} ${u.nom} ${u.phone || ''} ${ST[u.statut]} ${ROLES[u.role]}`).includes(mots));
       $('#list').innerHTML = l.map(u => {
         const b = (a, x, c = 'soft') => `<button class="btn sm ${c}" data-a="${a}" data-id="${u.id}">${x}</button>`;
+        // seuls les boutons permis : jamais sur un administrateur ou sur soi ; hors administrateur, les comptes apprenants
+        const admin = me.role === 'admin', agir = u.role !== 'admin' && u.id !== me.id, cpt = agir && (admin || u.role === 'apprenant');
+        const droits = agir && can('autorisations') && (admin || (!u.permissions.includes('autorisations') && u.permissions.every(can)));
+        const actions = (u.statut === 'en_attente' ? (cpt && can('valider') ? b('accepter', 'Accepter', 'green') + b('refuser', 'Refuser', 'danger') : '') : (cpt && can('comptes') ? (u.statut === 'actif' ? b('bloquer', 'Bloquer') + b('suspendre', 'Suspendre') : u.statut === 'bloque' ? b('debloquer', 'Débloquer', 'green') : b('reactiver', 'Réactiver', 'green')) : ''))
+          + (droits ? b('perms', 'Autorisations') : '') + (cpt && can('mdp') ? b('pw', 'Mot de passe') : '') + (cpt && can('supprimer_comptes') ? b('supprimer', 'Supprimer', 'danger') : '');
         return `<div class="card compte"><div class="tete">${photos[u.id] ? `<img class="avatar" src="${esc(photos[u.id])}" alt="">` : `<div class="avatar">${esc(u.prenom[0])}${esc(u.nom[0])}</div>`}<div class="grow"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc(u.phone)} · ${ROLES[u.role]}</div></div><span class="chip ${u.statut === 'actif' ? 'ok' : u.statut === 'en_attente' ? 'warn' : 'bad'}">${ST[u.statut]}</span></div>
-        ${u.role === 'admin' ? '' : `<div class="droite"><button class="btn sm soft" data-gerer aria-expanded="false">Gérer ▾</button></div><div class="menu" hidden>${u.ville || u.email ? `<p class="muted">${esc(u.ville || '')}${u.ville && u.email ? '<br>' : ''}${u.email ? '✉️ ' + esc(u.email) : ''}</p>` : ''}<div class="row">${u.statut === 'en_attente' ? b('accepter', 'Accepter', 'green') + b('refuser', 'Refuser', 'danger') : (u.statut === 'actif' ? b('bloquer', 'Bloquer') + b('suspendre', 'Suspendre') : u.statut === 'bloque' ? b('debloquer', 'Débloquer', 'green') : b('reactiver', 'Réactiver', 'green')) + b('perms', 'Autorisations') + b('pw', 'Mot de passe')}${b('supprimer', 'Supprimer', 'danger')}</div></div>`}</div>`;
+        ${actions ? `<div class="droite"><button class="btn sm soft" data-gerer aria-expanded="false">Gérer ▾</button></div><div class="menu" hidden>${u.ville || u.email ? `<p class="muted">${esc(u.ville || '')}${u.ville && u.email ? '<br>' : ''}${u.email ? '✉️ ' + esc(u.email) : ''}</p>` : ''}<div class="row">${actions}</div></div>` : ''}</div>`;
       }).join('') || '<p class="muted">Aucun compte.</p>';
     };
     const load = async () => {
@@ -834,8 +840,9 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       if (g) { const m = g.closest('.compte').querySelector('.menu'); m.hidden = !m.hidden; g.setAttribute('aria-expanded', !m.hidden); return; }
       const b = e.target.closest('[data-a]'); if (!b) return; const { a, id } = b.dataset, u = list.find(x => x.id === id);
       if (a === 'perms') {
-        const P = [['creer', 'Créer des sujets'], ['modifier', 'Modifier les sujets'], ['resultats', 'Voir les résultats'], ['valider', 'Valider les inscriptions']];
-        const m = modal(`<form><h3>Autorisations de ${esc(u.prenom)}</h3>${P.map(([k, l]) => `<label><input type="checkbox" name="${k}" ${u.permissions.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}<p class="muted">Tout décocher remet le compte en apprenant.</p><div class="row"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Enregistrer</button></div></form>`);
+        // un accompagnant ne voit que les droits qu'il possède et ne transmet pas « Donner des autorisations »
+        const permis = k => me.role === 'admin' || (k !== 'autorisations' && can(k));
+        const m = modal(`<form><h3>Autorisations de ${esc(u.prenom)}</h3>${DROITS.map(([titre, l]) => { const v = l.filter(([k]) => permis(k)); return v.length ? `<h3 style="margin-top:14px">${titre}</h3>${v.map(([k, x]) => `<label><input type="checkbox" name="${k}" ${u.permissions.includes(k) ? 'checked' : ''}>${x}</label>`).join('')}` : ''; }).join('')}<p class="muted">⚠️ Droits sensibles : réservez-les à une personne de confiance. Tout décocher remet le compte en apprenant.</p><div class="row"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Enregistrer</button></div></form>`);
         $('form', m).onsubmit = async ev => { ev.preventDefault(); if (await run(() => API.rpc('compte_permissions', { uid: id, perms: Object.keys(data(ev.target)) }), 'Autorisations enregistrées')) { m.remove(); load(); } };
       } else if (a === 'pw') {
         const m = modal(`<form><h3>Nouveau mot de passe de ${esc(u.prenom)}</h3>${pwd('new', 'Mot de passe')}${seePwd}<div class="row"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Changer</button></div></form>`);
