@@ -124,6 +124,10 @@ h2.titre{font-size:1.55rem}
 :root[data-theme=dark] .chip.ok{background:var(--green);color:#fff}
 :root[data-theme=dark] .chip.bad{background:var(--red);color:#fff}
 @media(max-width:380px){header{gap:10px;padding-left:12px;padding-right:12px}header .em{width:52px;height:52px}.brand b{font-size:.86rem}.brand small{font-size:.8rem}}
+.signaler{text-align:center;margin:0 0 20px;color:var(--mute);font-size:.92rem}
+.signaler button{background:none;border:0;color:var(--title);font:700 .95rem Montserrat,system-ui,sans-serif;text-decoration:underline;cursor:pointer;padding:8px}
+.reponse{border-left:7px solid var(--gold)}.reponse p{margin:6px 0 0;white-space:pre-wrap}
+.modal textarea{resize:vertical}
 </style>
 </head>
 <body>
@@ -693,15 +697,21 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   VIEWS.correction = async c => {
     if (typeof c === 'string') c = await API.rpc('essai_correction', { aid: c });
     const p = c.score / c.bareme * 100;
+    const { mien, liste } = await API.rpc('signalements_essai', { aid: c.id });
+    const suivi = i => { if (!mien) return ''; const g = liste.find(x => x.q === i); return !g ? `<p class="signaler noprint"><button type="button" data-signal="${i}">🚩 Signaler cette question</button></p>` : g.statut === 'ouvert' ? '<p class="signaler">🚩 Signalée. En attente de l’administrateur.</p>' : `<div class="card reponse"><b>${g.statut === 'corrige' ? '✅ Question corrigée par l’administrateur' : '💬 Réponse de l’administrateur'}</b>${g.reponse ? `<p>${esc(g.reponse)}</p>` : ''}${g.statut === 'corrige' ? '<p class="muted">Recommencez le sujet pour voir la nouvelle version.</p>' : ''}</div>`; };
     const blocks = await Promise.all(c.questions.map(async (q, i) => {
       const sel = c.answers[i] || [], juste = sel.length === q.correct.length && sel.every(j => q.correct.includes(j));
-      return `<div class="enonce">${i + 1}. ${esc(q.enonce)}</div>${await mediaHTML(q.media)}${ordre(q, c.tour).map((j, place) => { const bon = q.correct.includes(j), pris = sel.includes(j); return `<div class="opt fixe ${bon ? 'good' : pris ? 'wrong' : ''}"><b>${String.fromCharCode(65 + place)}</b><span>${esc(q.options[j])}${pris ? '<small>Votre choix</small>' : ''}</span>${bon ? '<em>✔</em>' : pris ? '<em>✘</em>' : ''}</div>`; }).join('')}<p class="verdict">${juste ? 'Juste.' : 'Faux ou sans réponse.'}</p>${q.explication ? `<div class="card">💡 ${esc(q.explication)}</div>` : ''}${await mediaHTML(q.media_corr)}`;
+      return `<div class="enonce">${i + 1}. ${esc(q.enonce)}</div>${await mediaHTML(q.media)}${ordre(q, c.tour).map((j, place) => { const bon = q.correct.includes(j), pris = sel.includes(j); return `<div class="opt fixe ${bon ? 'good' : pris ? 'wrong' : ''}"><b>${String.fromCharCode(65 + place)}</b><span>${esc(q.options[j])}${pris ? '<small>Votre choix</small>' : ''}</span>${bon ? '<em>✔</em>' : pris ? '<em>✘</em>' : ''}</div>`; }).join('')}<p class="verdict">${juste ? 'Juste.' : 'Faux ou sans réponse.'}</p>${q.explication ? `<div class="card">💡 ${esc(q.explication)}</div>` : ''}${await mediaHTML(q.media_corr)}${suivi(i)}`;
     }));
     view = 'resultats';
     shell(`<div class="card" style="text-align:center"><div class="ring" style="--p:${p}"><div><b>${F(c.score)}</b><span class="muted">sur ${F(c.bareme)}</span></div></div>
       <h2>${p >= 80 ? '🏆 Excellent !' : p >= 60 ? '⭐ Bien joué !' : p >= 50 ? '👍 La moyenne est là' : '💪 Chaque essai fait progresser'}</h2>
       <span class="tag ok">${c.good} justes</span><span class="tag bad">${c.bad} fausses</span><span class="tag">${c.blank} sans réponse</span>
       <div class="row noprint" style="margin-top:10px"><button class="btn ghost grow" id="back">Retour aux sujets</button>${c.subject_id ? '<button class="btn gold grow" id="again">Recommencer</button>' : ''}</div></div><h2>Correction</h2>${blocks.join('')}`);
+    $$('[data-signal]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.signal, m = modal(`<form><h3>Signaler la question ${i + 1}</h3><label>Qu’est-ce qui ne va pas ? (facultatif)</label><textarea name="motif" rows="4" maxlength="500" placeholder="Exemple : la bonne réponse est plutôt B"></textarea><div class="row" style="margin-top:12px"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Envoyer</button></div></form>`);
+      $('form', m).onsubmit = async e => { e.preventDefault(); if (await run(() => API.rpc('signaler', { aid: c.id, num: i, motif: data(e.target).motif }), 'Signalement envoyé à l’administrateur')) { m.remove(); b.parentElement.textContent = '🚩 Signalée. En attente de l’administrateur.'; } };
+    });
     $('#back').onclick = () => go('sujets'); if ($('#again')) $('#again').onclick = () => go('essai', c.subject_id);
     if (p >= 70 && (!c.user_id || c.user_id === me.id)) confetti();
   };
@@ -746,6 +756,26 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     if (b.dataset.a === 'refuser' && !(await ask('Refuser cette demande ?', 'Refuser'))) return;
     if (await run(() => API.rpc('compte_statut', { uid: b.dataset.id, action: b.dataset.a }), 'Fait')) go('gestion');
   });
+  const LETTRE = j => String.fromCharCode(65 + j);
+  const questionsSignalees = l => l.map(g => `<div class="card sujet"><h3>${esc(g.titre)} · question ${g.q + 1}</h3><p class="muted">Signalée par ${esc(g.apprenant)} · ${date(g.created_at)}</p>${g.message ? `<p>« ${esc(g.message)} »</p>` : ''}
+    <div class="cq">${esc(g.question.enonce)}</div>${g.question.options.map((o, j) => `<div class="ca ${g.question.correct.includes(j) ? 'good' : ''}">${LETTRE(j)}. ${esc(o)}</div>`).join('')}${g.question.explication ? `<p>💡 ${esc(g.question.explication)}</p>` : ''}
+    <p class="muted">Lettres dans l’ordre du sujet : l’apprenant peut les avoir vues dans un autre ordre.</p>${g.modifiee ? '<p class="muted">Ce sujet a été modifié depuis ce signalement.</p>' : ''}
+    <div class="row">${g.modifiee ? '' : `<button class="btn gold grow" data-corriger="${g.id}">Corriger la question</button>`}<button class="btn grow" data-repondre="${g.id}">Répondre</button></div></div>`).join('') || '<p>Aucun signalement.</p>';
+  function traiterSignalements(l) {
+    $$('[data-repondre]').forEach(b => b.onclick = () => {
+      const m = modal(`<form><h3>Expliquer à l’apprenant</h3><label>Votre commentaire</label><textarea name="texte" rows="6" required maxlength="1500" placeholder="Pourquoi la correction est juste…"></textarea><div class="row" style="margin-top:12px"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Envoyer</button></div></form>`);
+      $('form', m).onsubmit = async e => { e.preventDefault(); if (await run(() => API.rpc('signalement_repondre', { gid: b.dataset.repondre, texte: data(e.target).texte }), 'Réponse envoyée')) { m.remove(); go('gestion'); } };
+    });
+    $$('[data-corriger]').forEach(b => b.onclick = () => {
+      const q = l.find(x => x.id === b.dataset.corriger).question;
+      const m = modal(`<form><h3>Corriger la question</h3><label>Énoncé</label><textarea name="enonce" rows="3">${esc(q.enonce)}</textarea><label>Propositions : une par ligne, * devant chaque bonne réponse</label><textarea name="options" rows="6">${esc(q.options.map((o, j) => (q.correct.includes(j) ? '*' : '') + o).join('\n'))}</textarea><label>Explication</label><textarea name="explication" rows="3">${esc(q.explication)}</textarea><label>Message à l’apprenant (facultatif)</label><textarea name="commentaire" rows="2" maxlength="1500"></textarea><div class="row" style="margin-top:12px"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Enregistrer</button></div></form>`);
+      $('form', m).onsubmit = async e => {
+        e.preventDefault(); const d = data(e.target), lignes = d.options.split('\n').map(x => x.trim()).filter(Boolean);
+        const p = { enonce: d.enonce, explication: d.explication, commentaire: d.commentaire, options: lignes.map(x => x.replace(/^\*\s*/, '')), correct: lignes.flatMap((x, j) => x.startsWith('*') ? [j] : []) };
+        if (await run(() => API.rpc('signalement_corriger', { gid: b.dataset.corriger, p }), 'Question corrigée')) { m.remove(); go('gestion'); }
+      };
+    });
+  }
   async function validations() {
     const list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' });
     shell(`<h2 class="titre">Demandes en attente</h2><p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>${demandes(list)}`);
@@ -763,8 +793,10 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     };
     if (onglet === 'traiter') {
       const list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' });
-      page(`<h2 class="titre">Demandes en attente</h2>${list.length ? '<p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>' : ''}${demandes(list)}`);
-      return repondre();
+      const signales = await API.rpc('signalements_liste');
+      page(`<h2 class="titre">Demandes en attente</h2>${list.length ? '<p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>' : ''}${demandes(list)}<h2 class="titre">Questions signalées</h2>${questionsSignalees(signales)}`);
+      repondre();
+      return traiterSignalements(signales);
     }
     if (onglet === 'communication') {
       page(`<h2 class="titre">Communication</h2><div class="card"><h3>Envoyer une annonce</h3><textarea id="ann" rows="4" placeholder="Message à tous les comptes actifs"></textarea><button class="btn gold full" id="send" style="margin-top:10px">Envoyer</button></div>`);
