@@ -81,6 +81,49 @@ main,.modal>div{overflow-wrap:anywhere}.btn,nav a,.kpi span,.tag{overflow-wrap:n
 input,select,textarea{font-size:16px}
 .btn.sm{min-height:38px}
 .row>.btn.grow{flex:1 1 auto;min-width:min-content;padding-left:10px;padding-right:10px}
+/* présentation des écrans */
+header{position:relative;padding:calc(16px + env(safe-area-inset-top)) 16px 18px}
+header:after{background:var(--gold)}
+header .em{width:64px;height:64px;border-radius:50%;padding:5px;flex:none}
+.brand b{font-size:1.02rem;letter-spacing:0;line-height:1.3}.brand small{display:block;margin-top:4px;font-weight:400;font-size:.92rem}
+.card{border-radius:22px}
+h2.titre{font-size:1.55rem}
+.btn.big{padding:16px;font-size:1.02rem}
+.btn.soft{background:var(--bg);color:var(--title)}
+.btn.danger{background:#d7262b1c;color:var(--red)}
+.btn:disabled{opacity:.45}
+.pills{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0}
+.pills button,.onglets button{background:var(--card);color:var(--title);border:1.5px solid var(--line);font:700 .9rem Montserrat,system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 18px -14px #0b2d63}
+.pills button{border-radius:99px;padding:11px 17px}
+.pills button.on,.onglets button.on{background:#0b2d63;border-color:#0b2d63;color:#fff}
+.onglets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.onglets button{border-radius:16px;padding:16px 8px}
+.sujet{border-left:7px solid var(--gold)}
+.tete{display:flex;gap:12px;align-items:flex-start}
+.num{flex:none;min-width:78px;text-align:center;padding:16px 8px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#0b2d63,#1257c4);font:800 1rem Montserrat,sans-serif}
+.chip{display:inline-block;background:var(--bg);color:var(--title);border-radius:99px;padding:3px 12px;font-size:.8rem;margin-top:4px}
+.chip.ok{background:#0b7a3b1f;color:var(--green);font-weight:800}.chip.warn{background:#f2b90f40;font-weight:800}.chip.bad{background:#d7262b1f;color:var(--red);font-weight:800}
+.actions .btn{padding:12px 15px}
+.compte .tete{align-items:center}.droite{text-align:right;margin-top:8px}.menu{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}.menu p{margin:0 0 8px}
+.acc summary{font:700 1rem Montserrat,system-ui,sans-serif;color:var(--title);cursor:pointer;padding:6px 0}
+.hero.profil{text-align:center}.hero.profil .avatar{margin:0 auto 10px}.hero.profil h1{font-size:1.5rem}
+.qbar{position:sticky;top:0;z-index:6;background:#e8b94a;color:#0b2d63;border-radius:10px;padding:13px 16px;font-weight:800;margin-top:10px}
+.qbar .timer{display:inline-block;margin-left:6px}
+.enonce{background:#fff2bd;color:#0b4a8a;border:2px solid #1257c4;border-left:12px solid var(--gold);border-radius:20px;padding:26px 14px;text-align:center;font:800 1.15rem/1.6 Montserrat,system-ui,sans-serif;margin:14px 0;white-space:pre-wrap}
+.opt{border-radius:20px;padding:18px 16px;gap:16px;box-shadow:0 5px 0 var(--line);margin-bottom:16px}
+.opt b{width:44px;height:44px;border-radius:12px;background:#0d699e;color:var(--gold2)}
+.opt span{flex:1}
+.opt.sel{border-color:#0d699e;background:#1257c41f}.opt.sel b{background:var(--gold);color:#1b2440}
+.opt.fixe{cursor:default}
+.opt.good{background:var(--green);border-color:var(--green);color:#fff;font-weight:700}.opt.good b{background:#fff;color:var(--green)}
+.opt.wrong{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}.opt.wrong b{background:#fff;color:var(--red)}
+.opt em{font-style:normal;font-size:1.5rem}.opt small{display:block;font-weight:400;font-size:.8rem;opacity:.9}
+.verdict{margin:0 0 18px}
+.trois .btn{padding:16px 6px;min-width:min-content}
+@media print{.opt{box-shadow:none}.opt,.enonce{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+:root[data-theme=dark] .chip.ok{background:var(--green);color:#fff}
+:root[data-theme=dark] .chip.bad{background:var(--red);color:#fff}
+@media(max-width:380px){header{gap:10px;padding-left:12px;padding-right:12px}header .em{width:52px;height:52px}.brand b{font-size:.86rem}.brand small{font-size:.8rem}}
 </style>
 </head>
 <body>
@@ -389,12 +432,13 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   }
 
   // ---------- Connexion ----------
-  const conditions = () => modal(`<h3>Conditions d’utilisation et confidentialité</h3>
+  const TEXTE_CONDITIONS = `
     <p>Le compte est personnel. La diffusion des contenus sans l’accord du CRDC est interdite.</p>
     <p>Un apprenant sans activité pendant 7 jours est bloqué ; l’administrateur peut le débloquer.</p>
     <p>Données collectées : nom, prénom, téléphone, adresse e-mail (facultative), ville, sexe (facultatif), concours préparé, photo, réponses et notes. Y ont accès : vous, l’administrateur et les accompagnants autorisés.</p>
     <p>Hébergeurs : Supabase (données) et GitHub (site). Vous pouvez demander la correction ou la suppression de vos données.</p>
-    <p class="muted">Texte provisoire à faire relire au regard du droit burkinabè avant diffusion.</p><button class="btn full" data-close>J’ai compris</button>`);
+    <p class="muted">Texte provisoire à faire relire au regard du droit burkinabè avant diffusion.</p>`;
+  const conditions = () => modal(`<h3>Conditions d’utilisation et confidentialité</h3>${TEXTE_CONDITIONS}<button class="btn full" data-close>J’ai compris</button>`);
   function authScreen(mode = 'login') {
     const adminDevice = store.get('crdc_admin') || location.search.includes('admin');
     root.innerHTML = `<div class="auth"><img class="logo" src="${IMG.logo}" alt="CRDC, Cadre de Recherche et Développement des Compétences : Former, Réviser, Réussir">
@@ -444,8 +488,8 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
 
   // ---------- Ossature ----------
   function shell(body) {
-    const tabs = [['accueil', '🏠', 'Accueil'], ['sujets', '📚', 'Sujets'], ['resultats', '📊', 'Résultats'], ...(me.role === 'admin' ? [['gestion', '⚙️', 'Gestion']] : can('valider') ? [['gestion', '✅', 'Validations']] : []), ['profil', '👤', 'Profil']];
-    root.innerHTML = `<header><img class="em" src="${IMG.embleme}" alt=""><div class="brand"><b>CRDC</b><small>Former • Réviser • Réussir</small></div>${API.demo ? '<span class="tag warn">Démo</span>' : ''}</header><main>${body}</main>
+    const tabs = [['accueil', '🏠', 'Accueil'], ['sujets', '📘', 'Sujets'], ['resultats', '📈', 'Résultats'], ...(me.role === 'admin' ? [['gestion', '👥', 'Gestion']] : can('valider') ? [['gestion', '✅', 'Validations']] : []), ['profil', '👤', 'Profil']];
+    root.innerHTML = `<header><img class="em" src="${IMG.embleme}" alt=""><div class="brand"><b>Cadre de Recherche et Développement des Compétences</b><small>Former • Réviser • Réussir</small></div>${API.demo ? '<span class="tag warn">Démo</span>' : ''}</header><main>${body}</main>
       <nav>${tabs.map(([k, i, l]) => `<a href="#" data-tab="${k}" class="${view === k ? 'on' : ''}"><i>${i}</i>${l}${k === 'accueil' && me.non_lues ? `<span class="pill">${me.non_lues}</span>` : ''}</a>`).join('')}</nav>`;
     $$('[data-tab]').forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.tab); });
   }
@@ -482,7 +526,6 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       const t = await API.rpc('tableau_de_bord');
       const K = [['apprenants', 'Apprenants', 'gestion'], ['actifs', 'Actifs', 'gestion', 'actif'], ['bloques', 'Bloqués', 'gestion', 'bloque'], ['attentes', 'En attente', 'gestion', 'en_attente'], ['accompagnants', 'Accompagnants', 'gestion'], ['sujets', 'Sujets créés', 'sujets'], ['publies', 'Publiés', 'sujets'], ['depublies', 'Dépubliés', 'sujets'], ['questions', 'Questions', 'sujets'], ['essais', 'Essais', 'resultats'], ['non_lues', 'Non lues', 'accueil']];
       kpis = `<h2>Tableau de bord</h2><div class="grid">${K.map(([k, l, v, f]) => `<button class="kpi" data-k="${v}|${f || ''}"><b>${t[k]}</b><span>${l}</span></button>`).join('')}</div>
-      <div class="card"><h3>Envoyer une annonce</h3><textarea id="ann" rows="2" placeholder="Message à tous les comptes actifs"></textarea><button class="btn gold" id="send" style="margin-top:8px">Envoyer</button></div>
       <details class="card"><summary><b>Dernières opérations</b></summary>${t.journal.map(j => `<p class="muted">${date(j.created_at)} · ${esc(j.auteur)} · ${esc(j.action)} ${esc(j.detail)}</p>`).join('') || '<p class="muted">Aucune opération.</p>'}</details>`;
     }
     const s = streak(mine);
@@ -493,28 +536,36 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
       ${notifs.map(n => `<div class="card" style="${n.read ? 'opacity:.65' : 'border-left:5px solid var(--gold)'}">${esc(n.message)}<div class="muted">${date(n.created_at)}</div></div>`).join('') || '<p class="muted">Aucune notification pour le moment.</p>'}`);
     $$('[data-play]').forEach(b => b.onclick = () => go('essai', b.dataset.play));
     $$('[data-k]').forEach(b => b.onclick = () => { const [v, f] = b.dataset.k.split('|'); go(v, f); });
-    if ($('#send')) $('#send').onclick = async () => { const msg = $('#ann').value; if (await run(() => API.rpc('annonce', { msg }), 'Annonce envoyée')) go('accueil'); };
     if ($('#read')) { $('#read').onclick = async () => { await API.rpc('notifs_lues'); go('accueil'); }; $('#clear').onclick = async () => { if (await ask('Supprimer les notifications lues ?', 'Supprimer')) { await API.rpc('notifs_supprimer_lues'); go('accueil'); } }; }
   };
 
   // ---------- Sujets ----------
+  let etat = 'tous';
   const STAT = { publie: ['ok', 'Publié'], brouillon: ['', 'Brouillon'], planifie: ['warn', 'Planifié'], depublie: ['bad', 'Dépublié'] };
   VIEWS.sujets = async () => {
     const list = await API.rpc('sujets_liste');
     const opts = (k, l) => `<select data-f="${k}"><option value="">${l}</option>${[...new Set(list.map(s => s[k]).filter(Boolean))].sort().map(v => `<option>${esc(v)}</option>`).join('')}</select>`;
-    shell(`<h2>Sujets</h2>${can('creer') ? '<button class="btn gold full" id="new" style="margin-bottom:12px">＋ Nouveau sujet ou import</button>' : ''}
-      <input id="search" placeholder="🔎 Numéro ou titre"><div class="grid" style="margin-top:8px">${opts('niveau', 'Niveau')}${opts('concours', 'Concours')}${opts('matiere', 'Matière')}${opts('annee', 'Année')}<select id="sort"><option value="date">Plus récents</option><option value="num">Par numéro</option></select></div><div id="list"></div>`);
+    const ETATS = { tous: ['Tous', () => true], non: ['Non faits', s => !s.en_cours && s.meilleure == null], cours: ['En cours', s => s.en_cours], faits: ['Faits', s => s.meilleure != null] };
+    shell(`${can('creer') ? '<div class="card"><button class="btn gold full big" id="new">＋ Nouveau sujet ou import</button></div>' : ''}<h2 class="titre">Sujets</h2>
+      <input id="search" placeholder="Rechercher par numéro ou titre"><div class="pills">${Object.entries(ETATS).map(([k, [l]]) => `<button type="button" data-etat="${k}" class="${etat === k ? 'on' : ''}">${l}</button>`).join('')}<button type="button" id="filtrer">⚙️ Filtrer</button></div>
+      <div class="grid" id="filtres" hidden>${opts('niveau', 'Niveau')}${opts('concours', 'Concours')}${opts('matiere', 'Matière')}${opts('annee', 'Année')}<select id="sort"><option value="date">Plus récents</option><option value="num">Par numéro</option></select></div><div id="list"></div>`);
+    const chip = s => {
+      if (editor() && s.statut !== 'publie') return `<span class="chip">${s.statut === 'planifie' && s.publish_at ? 'Planifié le ' + new Date(s.publish_at).toLocaleString('fr-FR').replace(',', '') : STAT[s.statut][1]}</span>`;
+      return `<span class="chip ${s.en_cours ? 'warn' : s.meilleure != null ? 'ok' : ''}">${s.en_cours ? 'En cours' : s.meilleure != null ? 'Fait · meilleure ' + F(s.meilleure) + '/' + F(s.bareme) : 'Non fait'}</span>`;
+    };
     const draw = () => {
       const q = $('#search').value.toLowerCase();
-      let l = list.filter(s => (s.numero + ' ' + s.titre).toLowerCase().includes(q) && $$('[data-f]').every(f => !f.value || String(s[f.dataset.f]) === f.value));
+      let l = list.filter(s => ETATS[etat][1](s) && (s.numero + ' ' + s.titre).toLowerCase().includes(q) && $$('[data-f]').every(f => !f.value || String(s[f.dataset.f]) === f.value));
       if ($('#sort').value === 'num') l = [...l].sort((a, b) => a.numero.localeCompare(b.numero, 'fr', { numeric: true }));
-      $('#list').innerHTML = l.map(s => `<div class="card">${s.numero ? `<span class="tag">N° ${esc(s.numero)}</span>` : ''}${[s.matiere, s.niveau, s.concours, s.annee].filter(Boolean).map(x => `<span class="tag">${esc(x)}</span>`).join('')}${editor() ? `<span class="tag ${STAT[s.statut][0]}">${STAT[s.statut][1]}</span>` : ''}
-        <h3>${esc(s.titre)}</h3><p class="muted">${s.nb} questions · ${s.duree_min ? s.duree_min + ' min' : 'sans chronomètre'} · sur ${F(s.bareme)}${s.meilleure != null ? ' · meilleure : <b>' + F(s.meilleure) + '</b>' : ''}</p>
-        <div class="row">${s.statut === 'publie' ? `<button class="btn ${s.en_cours ? 'green' : ''}" data-a="play" data-id="${s.id}">${s.en_cours ? 'Reprendre' : 'Commencer'}</button>` : ''}
-        ${editor() ? `${can('modifier') ? `<button class="btn sm ghost" data-a="edit" data-id="${s.id}">Modifier</button>` : ''}${s.statut === 'publie' ? `<button class="btn sm ghost" data-a="depublier" data-id="${s.id}">Dépublier</button>` : `<button class="btn sm gold" data-a="publier" data-id="${s.id}">Publier</button><button class="btn sm ghost" data-a="plan" data-id="${s.id}">Planifier</button>`}${can('creer') ? `<button class="btn sm ghost" data-a="dup" data-id="${s.id}">Dupliquer</button>` : ''}${me.role === 'admin' ? `<button class="btn sm red" data-a="del" data-id="${s.id}">Supprimer</button>` : ''}` : ''}</div></div>`).join('') || '<p class="muted">Aucun sujet ne correspond.</p>';
+      $('#list').innerHTML = l.map(s => `<div class="card sujet"><div class="tete"><div class="num">${s.numero ? 'N° ' + esc(s.numero) : '📘'}</div><div class="grow"><h3>${esc(s.titre)}</h3>${chip(s)}</div></div>
+        <p class="muted">${[s.matiere, s.niveau, s.concours, s.annee].filter(Boolean).map(esc).join(' · ')}${[s.matiere, s.niveau, s.concours, s.annee].some(Boolean) ? '<br>' : ''}${s.nb} questions · ${s.duree_min ? s.duree_min + ' min' : 'sans chronomètre'} · sur ${F(s.bareme)}</p>
+        <div class="row actions">${s.statut === 'publie' ? `<button class="btn ${s.en_cours ? 'green' : ''}" data-a="play" data-id="${s.id}">${s.en_cours ? 'Reprendre' : 'Commencer'}</button>` : ''}
+        ${editor() ? `${can('modifier') ? `<button class="btn soft" data-a="edit" data-id="${s.id}">Modifier</button>` : ''}${can('creer') ? `<button class="btn soft" data-a="dup" data-id="${s.id}">Dupliquer</button>` : ''}${s.statut === 'publie' ? `<button class="btn soft" data-a="depublier" data-id="${s.id}">Dépublier</button>` : `<button class="btn soft" data-a="publier" data-id="${s.id}">Publier maintenant</button>${s.statut === 'planifie' ? '' : `<button class="btn soft" data-a="plan" data-id="${s.id}">Planifier</button>`}`}${me.role === 'admin' ? `<button class="btn danger" data-a="del" data-id="${s.id}">Supprimer</button>` : ''}` : ''}</div></div>`).join('') || '<p class="muted">Aucun sujet ne correspond.</p>';
     };
     draw();
     $('#search').oninput = draw; $$('select').forEach(s => s.onchange = draw);
+    $('#filtrer').onclick = () => { $('#filtres').hidden = !$('#filtres').hidden; };
+    $$('[data-etat]').forEach(b => b.onclick = () => { etat = b.dataset.etat; $$('[data-etat]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
     if ($('#new')) $('#new').onclick = () => go('editeur');
     $('#list').onclick = async e => {
       const b = e.target.closest('[data-a]'); if (!b) return; const { a, id } = b.dataset;
@@ -616,12 +667,13 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     const clock = () => { const el = $('#clock'); if (!el || end == null) return; const r = Math.max(0, Math.round((end - Date.now()) / 1000)); el.textContent = `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; el.classList.toggle('low', r < 60); if (!r) finish(true); };
     const draw = async () => {
       const q = a.questions[i], sel = rep[i] || [], media = await mediaHTML(q.media), n = a.questions.length, done = Object.values(rep).filter(x => x.length).length;
-      shell(`<div class="row"><button class="btn sm ghost" id="quit">Quitter</button><b class="grow">${esc(a.titre)}</b>${end ? '<span class="timer" id="clock"></span>' : ''}</div>
-        <div class="bar" style="margin:12px 0"><i style="width:${done / n * 100}%"></i></div><p class="muted">Question ${i + 1} sur ${n}${q.multiple ? ' · plusieurs réponses possibles' : ''}</p>
-        <div class="q">${esc(q.enonce)}</div>${media}${ordre(q, a.tour).map((j, place) => `<button class="opt ${sel.includes(j) ? 'sel' : ''}" data-o="${j}" aria-pressed="${sel.includes(j)}"><b>${String.fromCharCode(65 + place)}</b><span>${esc(q.options[j])}</span></button>`).join('')}
-        <div class="row"><button class="btn ghost grow" id="prev" ${i ? '' : 'disabled'}>← Précédent</button><button class="btn ${rev.has(i) ? 'gold' : 'ghost'}" id="mark">⚑ À revoir</button><button class="btn grow" id="next">${i < n - 1 ? 'Suivant →' : 'Récapitulatif'}</button></div>
-        <button class="btn green full" id="end" style="margin-top:14px">Terminer</button>`);
-      $('nav').remove(); clock();
+      shell(`<div class="row"><button class="btn sm ghost" id="quit">Quitter</button><b class="grow">${esc(a.titre)}</b></div>
+        <div class="qbar"><span>Question ${i + 1} / ${n}.</span> ${end ? 'Temps restant : <span class="timer" id="clock"></span>' : 'Sans limite de temps.'}</div>
+        <div class="bar" style="margin:10px 0"><i style="width:${done / n * 100}%"></i></div>
+        <div class="enonce">${i + 1}. ${esc(q.enonce)}</div>${media}${q.multiple ? '<p>Plusieurs réponses possibles</p>' : ''}${ordre(q, a.tour).map((j, place) => `<button class="opt ${sel.includes(j) ? 'sel' : ''}" data-o="${j}" aria-pressed="${sel.includes(j)}"><b>${String.fromCharCode(65 + place)}</b><span>${esc(q.options[j])}</span></button>`).join('')}
+        <div class="row trois"><button class="btn grow" id="prev" ${i ? '' : 'disabled'}>‹ Précédent</button><button class="btn grow ${rev.has(i) ? 'gold' : ''}" id="mark" aria-pressed="${rev.has(i)}">À revoir ★</button><button class="btn grow" id="next">${i < n - 1 ? 'Suivant ›' : 'Récapitulatif'}</button></div>
+        <button class="btn full big" id="end" style="margin-top:14px">Terminer le sujet</button>`);
+      clock();
       $$('[data-o]').forEach(b => b.onclick = () => { const j = +b.dataset.o; let s = rep[i] || []; s = q.multiple ? (s.includes(j) ? s.filter(x => x !== j) : [...s, j]) : (s[0] === j ? [] : [j]); rep[i] = s; sync(); $$('[data-o]').forEach(x => { const on = s.includes(+x.dataset.o); x.classList.toggle('sel', on); x.setAttribute('aria-pressed', on); }); const bar = $('.bar i'); if (bar) bar.style.width = Object.values(rep).filter(x => x.length).length / n * 100 + '%'; });
       $('#prev').onclick = () => { i--; draw(); };
       $('#next').onclick = () => { if (i < n - 1) { i++; draw(); } else recap(); };
@@ -642,8 +694,8 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
     if (typeof c === 'string') c = await API.rpc('essai_correction', { aid: c });
     const p = c.score / c.bareme * 100;
     const blocks = await Promise.all(c.questions.map(async (q, i) => {
-      const sel = c.answers[i] || [];
-      return `<div class="card"><div class="cq">${i + 1}. ${esc(q.enonce)}</div>${await mediaHTML(q.media)}${ordre(q, c.tour).map((j, place) => `<div class="ca ${q.correct.includes(j) ? 'good' : sel.includes(j) ? 'wrong' : ''}">${String.fromCharCode(65 + place)}. ${esc(q.options[j])}${sel.includes(j) ? ' <b>(votre choix)</b>' : ''}</div>`).join('')}${q.explication ? `<p>💡 ${esc(q.explication)}</p>` : ''}${await mediaHTML(q.media_corr)}</div>`;
+      const sel = c.answers[i] || [], juste = sel.length === q.correct.length && sel.every(j => q.correct.includes(j));
+      return `<div class="enonce">${i + 1}. ${esc(q.enonce)}</div>${await mediaHTML(q.media)}${ordre(q, c.tour).map((j, place) => { const bon = q.correct.includes(j), pris = sel.includes(j); return `<div class="opt fixe ${bon ? 'good' : pris ? 'wrong' : ''}"><b>${String.fromCharCode(65 + place)}</b><span>${esc(q.options[j])}${pris ? '<small>Votre choix</small>' : ''}</span>${bon ? '<em>✔</em>' : pris ? '<em>✘</em>' : ''}</div>`; }).join('')}<p class="verdict">${juste ? 'Juste.' : 'Faux ou sans réponse.'}</p>${q.explication ? `<div class="card">💡 ${esc(q.explication)}</div>` : ''}${await mediaHTML(q.media_corr)}`;
     }));
     view = 'resultats';
     shell(`<div class="card" style="text-align:center"><div class="ring" style="--p:${p}"><div><b>${F(c.score)}</b><span class="muted">sur ${F(c.bareme)}</span></div></div>
@@ -686,35 +738,68 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   };
 
   // ---------- Gestion ----------
+  const ST = { en_attente: 'En attente', actif: 'Actif', bloque: 'Bloqué', suspendu: 'Suspendu', refuse: 'Refusé', desactive: 'Désactivé' };
+  const ROLES = { admin: 'Administrateur', accompagnant: 'Accompagnant', apprenant: 'Apprenant' };
+  const sansAccent = v => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const demandes = list => list.map(u => `<div class="card"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc([u.phone, u.ville, u.concours].filter(Boolean).join(' · '))}</div><div class="row" style="margin-top:10px"><button class="btn green grow" data-a="accepter" data-id="${u.id}">Accepter</button><button class="btn red grow" data-a="refuser" data-id="${u.id}">Refuser</button></div></div>`).join('') || '<p>Aucune demande.</p>';
+  const repondre = () => $$('[data-a]').forEach(b => b.onclick = async () => {
+    if (b.dataset.a === 'refuser' && !(await ask('Refuser cette demande ?', 'Refuser'))) return;
+    if (await run(() => API.rpc('compte_statut', { uid: b.dataset.id, action: b.dataset.a }), 'Fait')) go('gestion');
+  });
   async function validations() {
     const list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' });
-    shell(`<h2>Demandes d’inscription</h2><p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>${list.map(u => `<div class="card"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc(u.phone)} · ${esc(u.ville)} · ${esc(u.concours)}</div><div class="row" style="margin-top:10px"><button class="btn green grow" data-a="accepter" data-id="${u.id}">Accepter</button><button class="btn red grow" data-a="refuser" data-id="${u.id}">Refuser</button></div></div>`).join('') || '<div class="card"><p class="muted">Aucune demande en attente.</p></div>'}`);
-    $$('[data-a]').forEach(b => b.onclick = async () => {
-      if (b.dataset.a === 'refuser' && !(await ask('Refuser cette demande ?', 'Refuser'))) return;
-      if (await run(() => API.rpc('compte_statut', { uid: b.dataset.id, action: b.dataset.a }), 'Fait')) go('gestion');
-    });
+    shell(`<h2 class="titre">Demandes en attente</h2><p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>${demandes(list)}`);
+    repondre();
   }
+  let onglet = 'traiter', recherche = '';
   VIEWS.gestion = async preset => {
     if (me.role !== 'admin') return validations();
-    const ST = { en_attente: 'En attente', actif: 'Actif', bloque: 'Bloqué', suspendu: 'Suspendu', refuse: 'Refusé', desactive: 'Désactivé' };
-    shell(`<h2>Comptes</h2><button class="btn gold full" id="add">＋ Créer un compte activé</button><div class="grid" style="margin-top:10px"><input id="q" placeholder="🔎 Nom ou numéro"><select id="r"><option value="">Tous les rôles</option><option value="apprenant">Apprenants</option><option value="accompagnant">Accompagnants</option></select><select id="s"><option value="">Tous les statuts</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${preset === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div><div id="list"></div>
-      <h2>Sauvegarde</h2><div class="card"><p class="muted">Copie des comptes, sujets et essais (sans les fichiers médias).</p><button class="btn ghost" id="bk">Télécharger (JSON)</button></div>`);
-    let list = [];
-    const load = async () => {
-      list = await API.rpc('comptes_liste', { q: $('#q').value, f_role: $('#r').value, f_statut: $('#s').value });
-      $('#list').innerHTML = list.map(u => {
-        const b = (a, l, c = 'ghost') => `<button class="btn sm ${c}" data-a="${a}" data-id="${u.id}">${l}</button>`;
-        return `<div class="card"><div class="row"><div class="avatar">${esc(u.prenom[0])}${esc(u.nom[0])}</div><div class="grow"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc(u.phone)} · ${esc(u.ville)} · ${esc(u.role)}${u.email ? `<br>✉️ ${esc(u.email)}` : ''}</div></div><span class="tag ${u.statut === 'actif' ? 'ok' : u.statut === 'en_attente' ? 'warn' : 'bad'}">${ST[u.statut]}</span></div>
-        ${u.role === 'admin' ? '' : `<div class="row" style="margin-top:10px">${u.statut === 'en_attente' ? b('accepter', 'Accepter', 'green') + b('refuser', 'Refuser', 'red') : (u.statut === 'actif' ? b('bloquer', 'Bloquer') + b('suspendre', 'Suspendre') : u.statut === 'bloque' ? b('debloquer', 'Débloquer', 'green') : b('reactiver', 'Réactiver', 'green')) + b('perms', 'Autorisations') + b('pw', 'Mot de passe')}${b('supprimer', 'Supprimer', 'red')}</div>`}</div>`;
+    if (preset === 'en_attente') onglet = 'traiter';
+    else if (preset !== undefined) { onglet = 'comptes'; recherche = ST[preset] || ''; }
+    const TABS = [['traiter', '📥 À traiter'], ['comptes', '👥 Comptes'], ['communication', '📣 Communication'], ['reglages', '⚙️ Réglages']];
+    const page = corps => {
+      shell(`<div class="onglets">${TABS.map(([k, l]) => `<button type="button" data-ong="${k}" class="${onglet === k ? 'on' : ''}">${l}</button>`).join('')}</div>${corps}`);
+      $$('[data-ong]').forEach(b => b.onclick = () => { onglet = b.dataset.ong; recherche = ''; go('gestion'); });
+    };
+    if (onglet === 'traiter') {
+      const list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: 'en_attente' });
+      page(`<h2 class="titre">Demandes en attente</h2>${list.length ? '<p class="muted">Vérifiez le numéro par appel ou message avant d’accepter.</p>' : ''}${demandes(list)}`);
+      return repondre();
+    }
+    if (onglet === 'communication') {
+      page(`<h2 class="titre">Communication</h2><div class="card"><h3>Envoyer une annonce</h3><textarea id="ann" rows="4" placeholder="Message à tous les comptes actifs"></textarea><button class="btn gold full" id="send" style="margin-top:10px">Envoyer</button></div>`);
+      $('#send').onclick = async () => { if (await run(() => API.rpc('annonce', { msg: $('#ann').value }), 'Annonce envoyée')) $('#ann').value = ''; };
+      return;
+    }
+    if (onglet === 'reglages') {
+      page(`<h2 class="titre">Réglages</h2><div class="card"><h3>Sauvegarde</h3><p class="muted">Copie des comptes, sujets et essais (sans les fichiers médias).</p><button class="btn full" id="bk">Télécharger (JSON)</button></div>`);
+      $('#bk').onclick = () => run(async () => download('sauvegarde_crdc.json', JSON.stringify(await API.rpc('sauvegarde'), null, 1), 'application/json'), 'Sauvegarde prête');
+      return;
+    }
+    page(`<details class="card acc"><summary>Créer un compte</summary><form id="add"><label>Nom</label><input name="nom" required><label>Prénom</label><input name="prenom" required><label>Téléphone</label><input name="phone" required inputmode="numeric"><label>Ville</label><input name="ville"><label>Concours</label><input name="concours">${pwd('new', 'Mot de passe provisoire')}${seePwd}<button class="btn gold full">Créer le compte activé</button></form></details>
+      <h2 class="titre">Comptes</h2><input id="q" placeholder="Nom, numéro, bloqué, suspendu…" value="${esc(recherche)}"><div id="list" style="margin-top:12px"></div>`);
+    let list = [], photos = {};
+    const draw = () => {
+      recherche = $('#q').value;
+      const mots = sansAccent(recherche);
+      const l = list.filter(u => sansAccent(`${u.prenom} ${u.nom} ${u.phone || ''} ${ST[u.statut]} ${ROLES[u.role]}`).includes(mots));
+      $('#list').innerHTML = l.map(u => {
+        const b = (a, x, c = 'soft') => `<button class="btn sm ${c}" data-a="${a}" data-id="${u.id}">${x}</button>`;
+        return `<div class="card compte"><div class="tete">${photos[u.id] ? `<img class="avatar" src="${esc(photos[u.id])}" alt="">` : `<div class="avatar">${esc(u.prenom[0])}${esc(u.nom[0])}</div>`}<div class="grow"><h3>${esc(u.prenom)} ${esc(u.nom)}</h3><div class="muted">${esc(u.phone)} · ${ROLES[u.role]}</div></div><span class="chip ${u.statut === 'actif' ? 'ok' : u.statut === 'en_attente' ? 'warn' : 'bad'}">${ST[u.statut]}</span></div>
+        ${u.role === 'admin' ? '' : `<div class="droite"><button class="btn sm soft" data-gerer aria-expanded="false">Gérer ▾</button></div><div class="menu" hidden>${u.ville || u.email ? `<p class="muted">${esc(u.ville || '')}${u.ville && u.email ? '<br>' : ''}${u.email ? '✉️ ' + esc(u.email) : ''}</p>` : ''}<div class="row">${u.statut === 'en_attente' ? b('accepter', 'Accepter', 'green') + b('refuser', 'Refuser', 'danger') : (u.statut === 'actif' ? b('bloquer', 'Bloquer') + b('suspendre', 'Suspendre') : u.statut === 'bloque' ? b('debloquer', 'Débloquer', 'green') : b('reactiver', 'Réactiver', 'green')) + b('perms', 'Autorisations') + b('pw', 'Mot de passe')}${b('supprimer', 'Supprimer', 'danger')}</div></div>`}</div>`;
       }).join('') || '<p class="muted">Aucun compte.</p>';
     };
-    await load(); $('#q').oninput = load; $('#r').onchange = load; $('#s').onchange = load;
-    $('#bk').onclick = () => run(async () => download('sauvegarde_crdc.json', JSON.stringify(await API.rpc('sauvegarde'), null, 1), 'application/json'), 'Sauvegarde prête');
-    $('#add').onclick = () => {
-      const m = modal(`<form><h3>Nouveau compte</h3><label>Nom</label><input name="nom" required><label>Prénom</label><input name="prenom" required><label>Téléphone</label><input name="phone" required><label>Ville</label><input name="ville"><label>Concours</label><input name="concours">${pwd('new', 'Mot de passe provisoire')}${seePwd}<div class="row"><button type="button" class="btn ghost grow" data-close>Annuler</button><button class="btn gold grow">Créer</button></div></form>`);
-      $('form', m).onsubmit = async e => { e.preventDefault(); const d = data(e.target); d.password = d.new; delete d.new; d.action = 'creer'; if (await run(() => API.admin(d), 'Compte créé')) { m.remove(); load(); } };
+    const load = async () => {
+      list = await API.rpc('comptes_liste', { q: '', f_role: '', f_statut: '' });
+      draw();
+      const avec = list.filter(u => u.photo_path && !photos[u.id]);
+      if (avec.length) { await Promise.all(avec.map(async u => { try { photos[u.id] = await API.url('photos', u.photo_path); } catch (e) {} })); if ($('#q')) draw(); }
     };
+    await load(); $('#q').oninput = draw;
+    $('#add').onsubmit = async e => { e.preventDefault(); const f = e.target, d = data(f); d.password = d.new; delete d.new; d.action = 'creer'; if (await run(() => API.admin(d), 'Compte créé')) { f.reset(); f.closest('details').open = false; load(); } };
     $('#list').onclick = async e => {
+      const g = e.target.closest('[data-gerer]');
+      if (g) { const m = g.closest('.compte').querySelector('.menu'); m.hidden = !m.hidden; g.setAttribute('aria-expanded', !m.hidden); return; }
       const b = e.target.closest('[data-a]'); if (!b) return; const { a, id } = b.dataset, u = list.find(x => x.id === id);
       if (a === 'perms') {
         const P = [['creer', 'Créer des sujets'], ['modifier', 'Modifier les sujets'], ['resultats', 'Voir les résultats'], ['valider', 'Valider les inscriptions']];
@@ -733,18 +818,23 @@ window.CRDC = { url: 'https://naqlmwbjolwpxhyvpfef.supabase.co', key: 'eyJhbGciO
   // ---------- Profil ----------
   VIEWS.profil = async () => {
     let photo = ''; if (me.photo_path) { try { photo = await API.url('photos', me.photo_path); } catch (e) {} }
+    const mine = (await API.rpc('resultats')).filter(r => r.user_id === me.id), s = streak(mine);
     const f = (k, l) => `<label>${l}</label><input name="${k}" value="${esc(me[k])}">`;
-    shell(`<h2>Mon profil</h2><div class="card" style="text-align:center">${photo ? `<img class="avatar big" style="margin:0 auto" src="${esc(photo)}" alt="Ma photo">` : `<div class="avatar big" style="margin:0 auto">${esc(me.prenom[0])}${esc(me.nom[0])}</div>`}<h3>${esc(me.prenom)} ${esc(me.nom)}</h3><p class="muted">${esc(me.phone)} · ${esc(me.role)}</p><label class="btn sm ghost" style="display:inline-block">📷 Changer la photo<input type="file" accept="image/*" hidden id="photo"></label></div>
-      <form class="card" id="info">${f('nom', 'Nom')}${f('prenom', 'Prénom')}${f('ville', 'Ville')}${f('concours', 'Concours préparé')}${me.role === 'admin' ? `<label>E-mail de connexion et de récupération</label><input type="email" value="${esc(me.email)}" readonly>` : `<label>Adresse e-mail (facultatif)</label><input type="email" name="email" value="${esc(me.email)}" placeholder="exemple@gmail.com" autocomplete="email" maxlength="120">`}<button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>
-      ${me.role === 'admin' ? `<form class="card" id="tel"><h3>Changer mon numéro de connexion</h3><label>Nouveau numéro (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 +]{8,15}"><button class="btn full" style="margin-top:12px">Changer le numéro</button></form>` : ''}
-      <form class="card" id="pw"><h3>Changer mon mot de passe</h3>${pwd('new', 'Nouveau mot de passe')}${pwd('confirm', 'Confirmation')}${seePwd}<button class="btn full">Changer</button></form>
-      <div class="card row"><button class="btn ghost grow" id="theme">🌓 Mode sombre / clair</button><button class="btn ghost grow" id="cg">Conditions</button><button class="btn red full" id="out">Se déconnecter</button></div>`);
+    const bloc = (titre, corps) => `<details class="card acc"><summary>${titre}</summary>${corps}</details>`;
+    const admin = me.role === 'admin';
+    shell(`<div class="card hero profil">${photo ? `<img class="avatar big" src="${esc(photo)}" alt="Ma photo">` : `<div class="avatar big">${esc(me.prenom[0])}${esc(me.nom[0])}</div>`}<h1>${esc(me.prenom)} ${esc(me.nom)}</h1><p>${[ROLES[me.role], me.phone, me.ville].filter(Boolean).map(esc).join(' · ')}</p>${me.concours ? `<p>🎯 ${esc(me.concours)}</p>` : ''}<p>🔥 ${s} jour(s) d’affilée · ${mine.length} essai(s)</p></div>
+      ${admin ? bloc('📧 E-mail de récupération', `<label>E-mail de connexion et de récupération</label><input type="email" value="${esc(me.email)}" readonly>`) : bloc('📧 Adresse e-mail', `<form id="mail"><label>Adresse e-mail (facultatif)</label><input type="email" name="email" value="${esc(me.email)}" placeholder="exemple@gmail.com" autocomplete="email" maxlength="120"><button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>`)}
+      ${bloc('📷 Ma photo', '<label class="btn full" style="margin-top:14px;text-align:center">Choisir une photo<input type="file" accept="image/*" hidden id="photo"></label>')}
+      ${bloc('✏️ Mes informations', `<form id="info">${f('nom', 'Nom')}${f('prenom', 'Prénom')}${f('ville', 'Ville')}${f('concours', 'Concours préparé')}<button class="btn gold full" style="margin-top:12px">Enregistrer</button></form>${admin ? '<form id="tel"><label>Nouveau numéro de connexion (8 chiffres)</label><input name="phone" required inputmode="numeric" pattern="[0-9 +]{8,15}"><button class="btn full" style="margin-top:12px">Changer le numéro</button></form>' : ''}`)}
+      ${bloc('🔒 Mot de passe', `<form id="pw">${pwd('new', 'Nouveau mot de passe')}${pwd('confirm', 'Confirmation')}${seePwd}<button class="btn full">Changer</button></form>`)}
+      ${bloc('Conditions d’utilisation et confidentialité', TEXTE_CONDITIONS)}
+      <button class="btn ghost full" id="theme" style="margin-bottom:10px">🌓 Mode sombre / clair</button><button class="btn full big" id="out">Se déconnecter</button>`);
     $('#photo').onchange = e => run(async () => { const file = await resize(e.target.files[0], 512, true); const path = await API.upload('photos', file, 'photo.jpg'); await API.rpc('maj_profil', { p: { photo_path: path } }); go('profil'); }, 'Photo mise à jour');
+    if ($('#mail')) $('#mail').onsubmit = async e => { e.preventDefault(); if (await run(() => API.rpc('maj_profil', { p: data(e.target) }), 'E-mail enregistré')) go('profil'); };
     $('#info').onsubmit = async e => { e.preventDefault(); if (await run(() => API.rpc('maj_profil', { p: data(e.target) }), 'Profil enregistré')) go('profil'); };
     $('#pw').onsubmit = async e => { e.preventDefault(); const d = data(e.target); if (d.new !== d.confirm) return toast('Les deux mots de passe sont différents', true); if (await run(() => API.password(d.new), 'Mot de passe changé')) e.target.reset(); };
     if ($('#tel')) $('#tel').onsubmit = async e => { e.preventDefault(); const nouveau = data(e.target).phone; if (await ask(`Vous vous connecterez désormais avec le ${nouveau}. Confirmer ?`, 'Changer', false) && await run(() => API.rpc('changer_mon_numero', { nouveau }), 'Numéro modifié')) go('profil'); };
     $('#theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; store.set('crdc_theme', t); };
-    $('#cg').onclick = conditions;
     $('#out').onclick = async () => { if (await ask('Se déconnecter ?', 'Se déconnecter', false)) { await API.logout(); liens.clear(); authScreen(); } };
   };
 
